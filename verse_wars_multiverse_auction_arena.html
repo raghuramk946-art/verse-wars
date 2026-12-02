@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VERSE WARS — Multiverse Auction Arena</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Bebas Neue (Display), Inter (UI), JetBrains Mono (Numbers/Timers) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Bebas Neue"', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          animation: {
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'pop-in': 'popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          },
+          keyframes: {
+            popIn: {
+              '0%': { opacity: '0', transform: 'scale(0.92) translateY(8px)' },
+              '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #07090f;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    .font-display {
+      font-family: 'Bebas Neue', sans-serif;
+      letter-spacing: 0.04em;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Ambient Universe Glow Backdrop -->
+  <div id="ambientBackdrop" class="fixed inset-0 pointer-events-none -z-10 transition-all duration-700"
+       style="background: radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 45%), radial-gradient(circle at 80% 85%, rgba(139, 92, 246, 0.14), transparent 45%), #07090f;">
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 glass-panel border-b border-slate-800/80 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display text-2xl sm:text-3xl leading-none tracking-wider bg-gradient-to-r from-white via-cyan-200 to-violet-300 bg-clip-text text-transparent">
+            VERSE WARS
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium tracking-wide uppercase">Multiverse Squad Auction</p>
+        </div>
+      </div>
+
+      <!-- Right Status Badges & Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Player Name Pill -->
+        <div id="headerPlayerBadge" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs font-semibold text-slate-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="headerPlayerName">Player</span>
+        </div>
+
+        <!-- Active Room ID Pill -->
+        <button id="headerRoomBadge" onclick="copyRoomCode()" title="Click to copy Room ID"
+          class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-mono font-bold text-cyan-300 transition">
+          <span>ROOM:</span>
+          <span id="headerRoomCode">------</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button id="soundToggleBtn" onclick="toggleSound()" title="Toggle Sound Effects"
+          class="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition">
+          <svg id="soundOnIcon" class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+          </svg>
+          <svg id="soundOffIcon" class="w-4 h-4 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+          </svg>
+        </button>
+
+        <!-- Leave Room Button -->
+        <button id="leaveRoomBtn" onclick="leaveRoomToWelcome()"
+          class="hidden px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-xs font-semibold text-rose-300 transition">
+          Leave
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Toast Notification Banner -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 1: WELCOME / NAME & CREATE OR JOIN ROOM                        -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-10">
+    <section id="welcomeScreen" class="max-w-2xl mx-auto space-y-6 animate-pop-in">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-800">
+        <div class="text-center space-y-2 mb-6">
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            9 Universes • 216 Characters • Live Auction
+          </span>
+          <h2 class="font-display text-4xl sm:text-5xl text-white">ENTER THE ARENA</h2>
+          <p class="text-sm text-slate-400">Draft your ultimate squad under budget before the countdown hits zero.</p>
+        </div>
+
+        <!-- Step 1: Enter Player Name -->
+        <div id="captainNameStep" class="space-y-2 mb-6">
+          <label for="playerNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300">
+            Your Captain Name
+          </label>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="playerNameInput" type="text" maxlength="22" placeholder="Enter your name (e.g., Tony, Ichigo, Gojo)..."
+              onkeydown="if(event.key==='Enter') confirmPlayerName()"
+              class="flex-1 px-4 py-3 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white font-medium placeholder-slate-500" />
+            <button onclick="confirmPlayerName()" id="confirmNameBtn"
+              class="px-6 py-3 rounded-xl font-display text-xl tracking-wider uppercase bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 text-white shadow-lg shadow-cyan-500/20 transition">
+              Continue
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Create or Join Room (Unlocked once Name is set) -->
+        <div id="roomActionCards" class="hidden space-y-4">
+          <p class="text-xs text-center text-slate-400">
+            Playing as <strong id="welcomeActiveName" class="text-cyan-300">Captain</strong>
+            <button type="button" onclick="editPlayerName()" class="ml-1 text-[11px] text-slate-400 hover:text-cyan-300 underline transition">(Change)</button>.
+            Create a custom room or join an active lobby:
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Create Room Card -->
+            <div class="p-5 rounded-2xl bg-slate-900/90 border border-cyan-500/30 flex flex-col justify-between gap-4 hover:border-cyan-400/60 transition">
+              <div class="space-y-1.5">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-lg">
+                  +
+                </div>
+                <h3 class="font-display text-2xl text-white">CREATE ROOM</h3>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                  Generate a Room ID, pick any of the 9 universes, set budgets, squad sizes, and control the auction flow.
+                </p>
+              </div>
+              <button onclick="handleCreateRoom()"
+                class="w-full py-3 rounded-xl font-display text-lg tracking-wider uppercase bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 text-white shadow-md transition">
+                Create New Room
+              </button>
+            </div>
+
+            <!-- Join Room Card -->
+            <div class="p-5 rounded-2xl bg-slate-900/90 border border-violet-500/30 flex flex-col justify-between gap-3 hover:border-violet-400/60 transition">
+              <div class="space-y-1.5">
+                <div class="w-10 h-10 rounded-xl bg-violet-500/20 text-violet-300 flex items-center justify-center font-bold text-lg">
+                  #
+                </div>
+                <h3 class="font-display text-2xl text-white">JOIN ROOM</h3>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                  Enter a 6-character Room ID shared by your Host.
+                </p>
+              </div>
+              <div class="space-y-2">
+                <input id="joinRoomCodeInput" type="text" maxlength="10" placeholder="ENTER ROOM ID"
+                  onkeydown="if(event.key==='Enter') handleJoinRoom()"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-violet-400 focus:outline-none font-mono text-sm uppercase tracking-widest text-white placeholder-slate-500" />
+                <button onclick="handleJoinRoom()" id="joinRoomBtn"
+                  class="w-full py-2.5 rounded-xl font-display font-bold text-base tracking-wider uppercase bg-violet-600 hover:bg-violet-500 text-white transition">
+                  Join Lobby
+                </button>
+                <div id="joinRoomErrorBanner" class="hidden p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs font-semibold text-rose-300 text-center"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 2: MULTIPLAYER LOBBY & HOST RULE CONTROLS                      -->
+    <!-- ===================================================================== -->
+    <section id="lobbyScreen" class="hidden space-y-6 animate-pop-in">
+      <!-- Top Room Banner -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-800">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span id="lobbyStatusBadge" class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Lobby Open
+            </span>
+            <span id="lobbyHostTag" class="text-xs text-slate-400">Hosted by —</span>
+          </div>
+          <h2 id="lobbyScreenTitle" class="font-display text-3xl sm:text-4xl text-white mt-1">PRE-AUCTION WAR ROOM</h2>
+        </div>
+
+        <div id="lobbyRoomCodeBox" class="flex items-center gap-3 bg-slate-950/90 px-4 py-3 rounded-2xl border border-slate-800">
+          <div>
+            <p class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Share Room ID</p>
+            <p id="lobbyRoomCodeDisplay" class="font-mono text-2xl font-extrabold text-cyan-300 tracking-widest">------</p>
+          </div>
+          <button onclick="copyRoomCode()"
+            class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-xs font-bold text-cyan-200 transition">
+            Copy ID
+          </button>
+        </div>
+      </div>
+
+      <div id="lobbyGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left Column: Universe & Match Rules -->
+        <div id="lobbyConfigCol" class="lg:col-span-7 space-y-6">
+          <!-- Universe Selector -->
+          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-2xl text-white">1. SELECT UNIVERSE (SINGLE VERSE)</h3>
+              <span id="portraitCacheStatus" class="text-[11px] font-mono text-cyan-300">Loading portraits...</span>
+            </div>
+            <div id="universeGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+          </div>
+
+          <!-- Match Economy & Pool Rules -->
+          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-2xl text-white">2. AUCTION & POOL RULES</h3>
+              <span id="rulesLockBadge" class="text-[11px] font-semibold text-slate-400">Host Controls</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+              <!-- Teams Count -->
+              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Teams</label>
+                <select id="ruleTeamCount" onchange="hostUpdateRules()"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-bold text-white">
+                  <option value="2">2 Teams</option>
+                  <option value="3" selected>3 Teams</option>
+                  <option value="4">4 Teams</option>
+                  <option value="5">5 Teams</option>
+                  <option value="6">6 Teams</option>
+                </select>
+              </div>
+
+              <!-- Squad Size -->
+              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Squad Size</label>
+                <select id="ruleSquadSize" onchange="hostUpdateRules()"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-bold text-white">
+                  <option value="3">3 Characters</option>
+                  <option value="4" selected>4 Characters</option>
+                  <option value="5">5 Characters</option>
+                  <option value="6">6 Characters</option>
+                </select>
+              </div>
+
+              <!-- Pool Size -->
+              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">
+                  Pool Size <span id="poolDefaultHint" class="text-cyan-400 font-mono">(6×Teams)</span>
+                </label>
+                <input id="rulePoolSize" type="number" min="6" max="24" value="18" onchange="hostUpdateRules()"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono font-bold text-white" />
+              </div>
+
+              <!-- Budget per Team -->
+              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Team Budget</label>
+                <select id="ruleBudget" onchange="hostUpdateRules()"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono font-bold text-emerald-300">
+                  <option value="20">₹10.0</option>
+                  <option value="30">₹15.0</option>
+                  <option value="40" selected>₹20.0</option>
+                  <option value="50">₹25.0</option>
+                  <option value="60">₹30.0</option>
+                  <option value="100">₹50.0</option>
+                </select>
+              </div>
+
+              <!-- Starting Bid & Step -->
+              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Start Bid / Step</label>
+                <select id="ruleBidStep" onchange="hostUpdateRules()"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono font-bold text-cyan-300">
+                  <option value="1" selected>₹0.5</option>
+                  <option value="2">₹1.0</option>
+                </select>
+              </div>
+
+              <!-- Timer Seconds -->
+              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Auction Timer</label>
+                <select id="ruleTimer" onchange="hostUpdateRules()"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono font-bold text-amber-300">
+                  <option value="6">6 Seconds</option>
+                  <option value="8">8 Seconds</option>
+                  <option value="10" selected>10 Seconds</option>
+                  <option value="15">15 Seconds</option>
+                  <option value="20">20 Seconds</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Confirm Create Room Button (Shown in Setup Mode before Room Code is generated) -->
+          <div id="createRoomConfirmContainer" class="hidden">
+            <button type="button" onclick="confirmCreateRoom()"
+              class="w-full py-4 rounded-2xl font-display text-2xl tracking-wider uppercase bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 hover:brightness-110 text-white shadow-xl shadow-cyan-500/20 transition">
+              Create Room
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Column (5 cols): Team Captains & Launch (Shown after Room is created) -->
+        <div id="lobbyCaptainsCol" class="lg:col-span-5 space-y-6">
+          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-2xl text-white">3. TEAM CAPTAINS</h3>
+              <span id="lobbyPlayersCount" class="text-xs font-semibold text-cyan-300">1 Player in Lobby</span>
+            </div>
+
+            <!-- Waiting for Players Status Bar -->
+            <div id="lobbyWaitingPlayersBanner" class="hidden px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-amber-200">⏳ Waiting for players to join...</span>
+              <span id="lobbySlotsCountBadge" class="text-[11px] font-mono font-bold text-amber-300">1 / 3 Filled</span>
+            </div>
+
+            <div id="lobbyTeamsList" class="space-y-2.5"></div>
+
+            <!-- Host Controls: Fill Remaining with AI Bots & Start Auction -->
+            <div id="hostStartContainer" class="pt-2 space-y-2.5">
+              <button id="fillRemainingAIBtn" type="button" onclick="fillRemainingSlotsWithAI()"
+                class="hidden w-full py-3 rounded-2xl font-display text-xl tracking-wider uppercase bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-white shadow-lg shadow-indigo-500/15 transition">
+                🤖 Fill Remaining Slots with AI Bots
+              </button>
+              <button id="hostStartAuctionBtn" onclick="hostStartAuction()"
+                class="w-full py-4 rounded-2xl font-display text-2xl tracking-wider uppercase bg-gradient-to-r from-emerald-500 via-cyan-500 to-blue-600 hover:brightness-110 text-white shadow-xl shadow-cyan-500/20 transition">
+                🚀 Start Live Auction
+              </button>
+            </div>
+
+            <!-- Guest Waiting Banner -->
+            <div id="guestWaitingBanner" class="hidden p-3.5 rounded-xl bg-slate-900 border border-slate-700 text-center text-xs text-slate-300">
+              ⏳ Waiting for the Host to start the auction...
+            </div>
+
+            <!-- AI Host Auto-Start Status Bar -->
+            <div id="aiHostStatusBanner" class="hidden p-4 rounded-xl bg-gradient-to-r from-indigo-950/80 via-slate-900 to-cyan-950/80 border border-cyan-500/40 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-lg">🤖</span>
+                  <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Kisuke Urahara [AI Host]</span>
+                </div>
+                <span id="aiHostCountdownBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">Starting in 5s</span>
+              </div>
+              <p class="text-xs text-slate-300">Bleach Verse rules are locked by the AI Host. The live auction will begin automatically.</p>
+              <button type="button" onclick="triggerAIHostStartNow()"
+                class="w-full py-2.5 rounded-xl font-display font-bold text-base tracking-wider uppercase bg-gradient-to-r from-cyan-500 to-indigo-600 hover:brightness-110 text-white shadow-md transition">
+                ⚡ Ready — Start Immediately
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 3: LIVE SEQUENTIAL AUCTION ARENA                               -->
+    <!-- ===================================================================== -->
+    <section id="auctionScreen" class="hidden space-y-5 animate-pop-in">
+      <!-- Host Paused Global Banner -->
+      <div id="pausedGlobalBanner" class="hidden p-4 rounded-2xl bg-amber-500/20 border-2 border-amber-400/70 text-center shadow-lg">
+        <p class="font-display text-2xl sm:text-3xl text-amber-300 tracking-wider">⏸ AUCTION PAUSED BY HOST</p>
+        <p class="text-xs text-amber-100/80">Timer and bidding are frozen until the Host resumes.</p>
+      </div>
+
+      <!-- Top Arena Bar: Universe Info, Lot Progress & Host Controls -->
+      <div class="glass-panel rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span id="arenaUniverseBadge" class="px-3 py-1 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+            UNIVERSE
+          </span>
+          <div>
+            <p class="text-xs text-slate-400">Sequential Pool Queue</p>
+            <p id="arenaLotProgressText" class="font-mono text-sm sm:text-base font-extrabold text-white">Lot 1 / 18</p>
+          </div>
+        </div>
+
+        <!-- Host-Only Auction Controls (Pause/Resume & Skip to End) -->
+        <div id="hostArenaControls" class="hidden flex items-center gap-2">
+          <button id="hostPauseResumeBtn" onclick="hostTogglePause()"
+            class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-xs font-bold text-amber-200 transition">
+            ⏸ Pause Auction
+          </button>
+          <button onclick="openSkipToEndModal()"
+            class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-xs font-bold text-rose-200 transition">
+            ⏭ Skip to End
+          </button>
+        </div>
+      </div>
+
+      <!-- Pool Queue Progress Strip -->
+      <div class="glass-panel rounded-2xl p-3 border border-slate-800">
+        <div id="poolQueueStrip" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+      </div>
+
+      <!-- Main 12-Column Auction Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left 7 Columns: Active Character Lot Card & Bidding Console -->
+        <div class="lg:col-span-7 space-y-4">
+          <!-- Between-Lot Result Transition Banner -->
+          <div id="lotResultBanner" class="hidden glass-panel rounded-3xl p-6 border-2 border-cyan-400/50 text-center space-y-3 animate-pop-in">
+            <span id="lotResultBadge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-emerald-500/20 text-emerald-300">
+              SOLD!
+            </span>
+            <div class="flex items-center justify-center gap-3.5">
+              <div id="lotResultAvatar" class="w-14 h-14 rounded-2xl overflow-hidden bg-slate-900 border border-slate-700 shrink-0"></div>
+              <div class="text-left">
+                <h3 id="lotResultCharName" class="font-display text-3xl text-white leading-none">Character Name</h3>
+                <p id="lotResultDetail" class="text-sm font-semibold text-cyan-300 mt-1">Drafted by Team 1 for ₹5.0</p>
+              </div>
+            </div>
+            <p id="lotNextCountdownText" class="text-xs font-mono text-slate-400">Next lot starting in 2.5s...</p>
+          </div>
+
+          <!-- Active Character Lot Stage -->
+          <div id="activeLotCard" class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 shadow-2xl space-y-5">
+            <!-- Top Row: Serial + Character Portrait + Name + Countdown Timer -->
+            <div class="flex items-start justify-between gap-4">
+              <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <!-- Solo Character Portrait Frame -->
+                <div id="activeCharPortraitFrame"
+                  class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-slate-900 border-2 border-cyan-400/60 shadow-lg shadow-cyan-500/15 shrink-0 flex items-center justify-center">
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span id="activeLotSerialBadge" class="px-2 py-0.5 rounded-md font-mono text-xs font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                      LOT #1
+                    </span>
+                    <span id="activeCharRoleBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300">
+                      ROLE
+                    </span>
+                  </div>
+                  <h2 id="activeCharName" class="font-display text-3xl sm:text-4xl text-white truncate mt-1">
+                    Character Name
+                  </h2>
+                  <p class="text-xs text-slate-400">
+                    Overall Power Rating: <strong id="activeCharOvr" class="font-mono text-amber-300 text-sm">95 OVR</strong>
+                  </p>
+                </div>
+              </div>
+
+              <!-- Synced Countdown Timer -->
+              <div class="shrink-0 text-center bg-slate-950/90 px-4 py-2.5 rounded-2xl border border-slate-800">
+                <p class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Time Left</p>
+                <p id="auctionTimerText" class="font-mono text-3xl sm:text-4xl font-extrabold text-cyan-300 leading-none mt-1">
+                  10.0s
+                </p>
+              </div>
+            </div>
+
+            <!-- Timer Progress Bar -->
+            <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+              <div id="auctionTimerBar" class="h-full bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500 transition-all duration-100" style="width: 100%"></div>
+            </div>
+
+            <!-- 5 Power Stats Grid -->
+            <div id="activeCharStatsGrid" class="grid grid-cols-5 gap-2 text-center"></div>
+
+            <!-- Current Highest Bid Box -->
+            <div class="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Current Highest Bid</p>
+                <p id="currentBidAmount" class="font-mono text-3xl sm:text-4xl font-extrabold text-emerald-400">
+                  No Bids Yet
+                </p>
+              </div>
+              <div class="sm:text-right">
+                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Leading Team</p>
+                <p id="currentLeaderText" class="text-sm sm:text-base font-bold text-white">
+                  Opening at ₹0.5
+                </p>
+              </div>
+            </div>
+
+            <!-- Captain Bidding Action Bar -->
+            <div id="captainBidControls" class="space-y-2.5">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span id="myTeamStatusLine">Your Team: —</span>
+                <span id="myMaxBidHint" class="font-mono text-cyan-300">Max Bid: ₹20.0</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2.5">
+                <button id="bidStep1Btn" onclick="placeHumanBid(1)"
+                  class="py-3.5 px-3 rounded-2xl font-display text-xl sm:text-2xl tracking-wider uppercase bg-gradient-to-r from-emerald-500 to-cyan-600 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-lg transition">
+                  Bid ₹0.5
+                </button>
+                <button id="bidStep2Btn" onclick="placeHumanBid(2)"
+                  class="py-3.5 px-3 rounded-2xl font-display text-xl sm:text-2xl tracking-wider uppercase bg-gradient-to-r from-blue-600 to-violet-600 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-lg transition">
+                  +₹1.0
+                </button>
+                <button id="passLotBtn" onclick="passCurrentLot()"
+                  class="py-3.5 px-3 rounded-2xl font-display text-xl sm:text-2xl tracking-wider uppercase bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 transition">
+                  Pass
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Auction Activity Feed -->
+          <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Auction Feed</h4>
+            <div id="auctionActivityFeed" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Right 5 Columns: Live Team Budgets & Drafted Squads -->
+        <div class="lg:col-span-5 space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="font-display text-2xl text-white">LIVE SQUADS & BUDGETS</h3>
+            <span id="squadTargetBadge" class="text-xs font-mono text-slate-400">Target: 4 / Team</span>
+          </div>
+          <div id="arenaTeamsContainer" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 4: POST-DRAFT BATTLE VERDICT & ANALYTICS                       -->
+    <!-- ===================================================================== -->
+    <section id="verdictScreen" class="hidden space-y-6 animate-pop-in">
+      <!-- Champion Banner -->
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 border-2 border-amber-400/50 text-center space-y-3 shadow-2xl relative overflow-hidden">
+        <span class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-500/40">
+          🏆 Multiverse Simulation Verdict
+        </span>
+        <h2 id="verdictWinnerTitle" class="font-display text-4xl sm:text-6xl text-white">
+          TEAM 1 WINS THE WAR!
+        </h2>
+        <p id="verdictWinnerSubtitle" class="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto">
+          Dominated with supreme composite power and squad synergy.
+        </p>
+      </div>
+
+      <!-- MVP & Best Value Steal Highlights -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div id="verdictMvpCard" class="glass-panel rounded-2xl p-5 border border-cyan-500/30 flex items-center gap-4"></div>
+        <div id="verdictStealCard" class="glass-panel rounded-2xl p-5 border border-emerald-500/30 flex items-center gap-4"></div>
+      </div>
+
+      <!-- Ranked Team Rosters -->
+      <div id="verdictTeamsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+      <!-- Head-to-Head Category Breakdown Table -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-3">
+        <h3 class="font-display text-2xl text-white">HEAD-TO-HEAD STAT BREAKDOWN</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+                <th class="py-2.5 px-3">Category</th>
+                <th class="py-2.5 px-3">Category Winner</th>
+                <th class="py-2.5 px-3">Score</th>
+              </tr>
+            </thead>
+            <tbody id="verdictCategoryTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Host Back to Lobby / Guest Play Again -->
+      <div class="flex justify-center gap-3 pt-2 pb-8 flex-wrap">
+        <button id="hostBackLobbyBtn" onclick="hostBackToLobby()"
+          class="hidden px-8 py-4 rounded-2xl font-display font-bold text-xl tracking-wider uppercase bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 hover:brightness-110 text-white shadow-lg transition">
+          🔄 Back to Lobby / New Match
+        </button>
+        <button id="aiHostPlayAgainBtn" onclick="leaveRoomToWelcome()"
+          class="hidden px-8 py-4 rounded-2xl font-display font-bold text-xl tracking-wider uppercase bg-gradient-to-r from-indigo-500 via-violet-600 to-cyan-600 hover:brightness-110 text-white shadow-lg transition">
+          🔄 Back to Home / Play Again
+        </button>
+        <p id="guestVerdictWait" class="hidden text-sm text-slate-400">Waiting for Host to start a new match...</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: HOST SKIP TO END CONFIRMATION                                  -->
+  <!-- ===================================================================== -->
+  <div id="skipToEndModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 border border-slate-700 space-y-4 animate-pop-in">
+      <h3 class="font-display text-3xl text-white">END AUCTION EARLY?</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Are you sure you want to skip the remaining lots and proceed directly to the Post-Draft Battle Verdict?
+      </p>
+      <div id="skipModalSquadSummary" class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5 text-xs"></div>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button onclick="closeSkipToEndModal()"
+          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+          Cancel
+        </button>
+        <button onclick="confirmSkipToEnd()"
+          class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white shadow-md transition">
+          Yes, Skip to Verdict
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION SCRIPT: 9 UNIVERSES, PORTRAIT ENGINE, SYNC & AUCTION LOOP -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+    // -------------------------------------------------------------------------
+    // 1. MULTIPLAYER STORAGE LAYER (Firebase Firestore + Local/Broadcast Fallback)
+    // -------------------------------------------------------------------------
+    let db = null;
+    let currentUser = null;
+    let useFirebase = false;
+    let roomUnsubscribe = null;
+    const broadcastChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('verse_wars_sync') : null;
+
+    function getLocalPlayerId() {
+      let id = sessionStorage.getItem('vw_uid');
+      if (!id) {
+        id = 'usr_' + Math.random().toString(36).substring(2, 10);
+        sessionStorage.setItem('vw_uid', id);
+      }
+      return id;
+    }
+
+    async function initBackend() {
+      currentUser = { uid: getLocalPlayerId() };
+      try {
+        if (window.__FIREBASE_CONFIG__ && window.__FIREBASE_CONFIG__.apiKey) {
+          const app = initializeApp(window.__FIREBASE_CONFIG__);
+          const auth = getAuth(app);
+          const cred = await signInAnonymously(auth);
+          currentUser = { uid: cred.user.uid };
+          db = getFirestore(app);
+          useFirebase = true;
+        }
+      } catch (err) {
+        console.warn('Running in local/cross-tab sync mode:', err.message);
+        useFirebase = false;
+      }
+    }
+
+    async function readRoom(roomId) {
+      if (useFirebase && db) {
+        const snap = await getDoc(doc(db, 'rooms', roomId));
+        return snap.exists() ? snap.data() : null;
+      }
+      const raw = localStorage.getItem('vw_room_' + roomId);
+      return raw ? JSON.parse(raw) : null;
+    }
+
+    async function writeRoom(roomId, data) {
+      if (useFirebase && db) {
+        await setDoc(doc(db, 'rooms', roomId), data);
+        return;
+      }
+      localStorage.setItem('vw_room_' + roomId, JSON.stringify(data));
+      if (broadcastChannel) broadcastChannel.postMessage({ roomId, data });
+      if (local.roomId === roomId) handleRoomSnapshot(data);
+    }
+
+    async function patchRoom(roomId, partial) {
+      if (useFirebase && db) {
+        await updateDoc(doc(db, 'rooms', roomId), partial);
+        return;
+      }
+      const existing = await readRoom(roomId);
+      if (!existing) return;
+      const merged = { ...existing, ...partial };
+      await writeRoom(roomId, merged);
+    }
+
+    function subscribeToRoom(roomId) {
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
+      local.roomId = roomId;
+
+      if (useFirebase && db) {
+        roomUnsubscribe = onSnapshot(doc(db, 'rooms', roomId), (snap) => {
+          if (snap.exists()) handleRoomSnapshot(snap.data());
+        });
+      } else {
+        const onStorage = (e) => {
+          if (e.key === 'vw_room_' + roomId && e.newValue) {
+            handleRoomSnapshot(JSON.parse(e.newValue));
+          }
+        };
+        const onMsg = (e) => {
+          if (e.data && e.data.roomId === roomId) {
+            handleRoomSnapshot(e.data.data);
+          }
+        };
+        window.addEventListener('storage', onStorage);
+        if (broadcastChannel) broadcastChannel.addEventListener('message', onMsg);
+        roomUnsubscribe = () => {
+          window.removeEventListener('storage', onStorage);
+          if (broadcastChannel) broadcastChannel.removeEventListener('message', onMsg);
+        };
+        readRoom(roomId).then((data) => {
+          if (data) handleRoomSnapshot(data);
+        });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. COMPLETE 9 UNIVERSES DATASET (24 CHARACTERS EACH = 216 CHARACTERS)
+    // -------------------------------------------------------------------------
+    function makeChar(id, name, role, str, spd, iq, ver, dur) {
+      const ovr = Math.round((str + spd + iq + ver + dur) / 5);
+      return { id, name, role, stats: { str, spd, iq, ver, dur }, ovr };
+    }
+
+    const UNIVERSES = [
+      {
+        id: 'mcu',
+        name: 'MCU',
+        tagline: 'Earth’s Mightiest & Cosmic Titans',
+        accent: '#ef4444',
+        glow: 'rgba(239, 68, 68, 0.16)',
+        characters: [
+          makeChar('mcu_1', 'Iron Man', 'Tech Genius', 85, 88, 99, 95, 86),
+          makeChar('mcu_2', 'Thor', 'God of Thunder', 97, 90, 78, 92, 96),
+          makeChar('mcu_3', 'Scarlet Witch', 'Chaos Reality', 72, 82, 86, 100, 78),
+          makeChar('mcu_4', 'Doctor Strange', 'Sorcerer Supreme', 70, 80, 96, 99, 76),
+          makeChar('mcu_5', 'Hulk', 'Worldbreaker', 99, 82, 74, 72, 98),
+          makeChar('mcu_6', 'Captain Marvel', 'Binary Cosmic', 96, 96, 80, 90, 95),
+          makeChar('mcu_7', 'Thanos', 'Mad Titan', 98, 84, 94, 88, 97),
+          makeChar('mcu_8', 'Spider-Man', 'Agile Prodigy', 84, 94, 91, 86, 82),
+          makeChar('mcu_9', 'Captain America', 'Master Tactician', 82, 84, 92, 80, 85),
+          makeChar('mcu_10', 'Vision', 'Mind Synthezoid', 90, 89, 95, 93, 92),
+          makeChar('mcu_11', 'Black Panther', 'Wakandan King', 83, 88, 93, 85, 87),
+          makeChar('mcu_12', 'Loki', 'God of Mischief', 78, 82, 94, 93, 84),
+          makeChar('mcu_13', 'Ant-Man', 'Quantum Shifter', 84, 78, 83, 90, 79),
+          makeChar('mcu_14', 'Black Widow', 'Elite Assassin', 72, 82, 90, 81, 74),
+          makeChar('mcu_15', 'Hawkeye', 'Master Marksman', 71, 80, 88, 82, 73),
+          makeChar('mcu_16', 'Winter Soldier', 'Cybernetic Soldier', 83, 83, 82, 79, 84),
+          makeChar('mcu_17', 'Star-Lord', 'Outlaw Tactician', 76, 80, 85, 84, 77),
+          makeChar('mcu_18', 'Gamora', 'Deadliest Woman', 82, 86, 84, 80, 81),
+          makeChar('mcu_19', 'Rocket Raccoon', 'Weapons Expert', 68, 82, 95, 89, 70),
+          makeChar('mcu_20', 'Groot', 'Flora Colossus', 89, 72, 70, 86, 91),
+          makeChar('mcu_21', 'War Machine', 'Heavy Artillery', 84, 84, 83, 85, 86),
+          makeChar('mcu_22', 'Shang-Chi', 'Ten Rings Master', 86, 91, 84, 89, 85),
+          makeChar('mcu_23', 'Hela', 'Goddess of Death', 95, 88, 86, 92, 95),
+          makeChar('mcu_24', 'Ultron', 'Rogue AI', 91, 87, 97, 92, 93),
+        ],
+      },
+      {
+        id: 'dcu',
+        name: 'DCU',
+        tagline: 'Justice League & Apokoliptian Gods',
+        accent: '#3b82f6',
+        glow: 'rgba(59, 130, 246, 0.16)',
+        characters: [
+          makeChar('dcu_1', 'Superman', 'Man of Steel', 100, 99, 88, 92, 99),
+          makeChar('dcu_2', 'Batman', 'Dark Knight', 78, 83, 100, 94, 80),
+          makeChar('dcu_3', 'Wonder Woman', 'Amazon Demigod', 95, 92, 87, 88, 94),
+          makeChar('dcu_4', 'Flash', 'Speed Force', 80, 100, 90, 93, 82),
+          makeChar('dcu_5', 'Aquaman', 'King of Atlantis', 91, 87, 81, 85, 90),
+          makeChar('dcu_6', 'Cyborg', 'Apokolips Tech', 88, 85, 96, 95, 89),
+          makeChar('dcu_7', 'Green Lantern', 'Emerald Will', 89, 91, 85, 96, 88),
+          makeChar('dcu_8', 'Shazam', 'Living Lightning', 95, 94, 78, 88, 94),
+          makeChar('dcu_9', 'Black Adam', 'Kahndaq Ruler', 96, 94, 84, 89, 95),
+          makeChar('dcu_10', 'Darkseid', 'Lord of Apokolips', 99, 88, 95, 94, 99),
+          makeChar('dcu_11', 'Martian Manhunter', 'Shape Telepath', 94, 92, 93, 98, 93),
+          makeChar('dcu_12', 'Doctor Fate', 'Lord of Order', 82, 86, 95, 99, 88),
+          makeChar('dcu_13', 'Zatanna', 'Backward Magic', 68, 78, 89, 97, 72),
+          makeChar('dcu_14', 'Nightwing', 'Acrobatic Leader', 76, 86, 91, 82, 77),
+          makeChar('dcu_15', 'Deathstroke', 'Enhanced Mercenary', 84, 86, 93, 84, 85),
+          makeChar('dcu_16', 'Harley Quinn', 'Chaos Jester', 73, 82, 84, 79, 75),
+          makeChar('dcu_17', 'Joker', 'Clown Prince', 66, 74, 96, 85, 70),
+          makeChar('dcu_18', 'Lex Luthor', 'Apex Intellect', 75, 78, 99, 91, 80),
+          makeChar('dcu_19', 'Supergirl', 'Kryptonian Fury', 98, 98, 85, 90, 97),
+          makeChar('dcu_20', 'Green Arrow', 'Emerald Archer', 72, 81, 88, 82, 74),
+          makeChar('dcu_21', 'Raven', 'Empath Demon', 76, 84, 88, 97, 82),
+          makeChar('dcu_22', 'Starfire', 'Tamaranean Star', 89, 90, 80, 87, 88),
+          makeChar('dcu_23', 'Blue Beetle', 'Reach Scarab', 87, 88, 86, 92, 88),
+          makeChar('dcu_24', 'Doomsday', 'Adaptive Monster', 99, 89, 65, 82, 100),
+        ],
+      },
+      {
+        id: 'naruto',
+        name: 'Naruto',
+        tagline: 'Shinobi Legends & Kage',
+        accent: '#f97316',
+        glow: 'rgba(249, 115, 22, 0.16)',
+        characters: [
+          makeChar('nar_1', 'Naruto Uzumaki', 'Seventh Hokage', 96, 97, 84, 96, 98),
+          makeChar('nar_2', 'Sasuke Uchiha', 'Shadow Kage', 92, 97, 94, 98, 91),
+          makeChar('nar_3', 'Itachi Uchiha', 'Genjutsu Prodigy', 84, 93, 99, 97, 80),
+          makeChar('nar_4', 'Kakashi Hatake', 'Copy Ninja', 83, 91, 96, 95, 82),
+          makeChar('nar_5', 'Madara Uchiha', 'Ghost of Uchiha', 97, 95, 96, 99, 97),
+          makeChar('nar_6', 'Hashirama Senju', 'God of Shinobi', 98, 93, 91, 98, 98),
+          makeChar('nar_7', 'Minato Namikaze', 'Yellow Flash', 85, 100, 97, 93, 84),
+          makeChar('nar_8', 'Might Guy', 'Eighth Gate', 99, 98, 76, 78, 86),
+          makeChar('nar_9', 'Gaara', 'Fifth Kazekage', 84, 85, 89, 93, 92),
+          makeChar('nar_10', 'Jiraiya', 'Toad Sage', 89, 87, 91, 94, 88),
+          makeChar('nar_11', 'Orochimaru', 'Immortal Sannin', 84, 88, 97, 97, 95),
+          makeChar('nar_12', 'Tsunade', 'Slug Princess', 96, 83, 90, 88, 93),
+          makeChar('nar_13', 'Pain', 'Six Paths', 91, 90, 94, 98, 92),
+          makeChar('nar_14', 'Obito Uchiha', 'Kamui Master', 90, 93, 92, 97, 93),
+          makeChar('nar_15', 'Shikamaru Nara', 'Shadow Strategist', 70, 78, 100, 86, 74),
+          makeChar('nar_16', 'Rock Lee', 'Taijutsu Specialist', 91, 94, 74, 72, 86),
+          makeChar('nar_17', 'Neji Hyuga', 'Byakugan Genius', 82, 90, 90, 84, 81),
+          makeChar('nar_18', 'Hinata Hyuga', 'Twin Lion Fists', 80, 85, 83, 83, 80),
+          makeChar('nar_19', 'Sakura Haruno', 'Byakugo Medic', 95, 84, 89, 87, 91),
+          makeChar('nar_20', 'Killer Bee', 'Eight-Tails Host', 93, 92, 82, 90, 93),
+          makeChar('nar_21', 'Tobirama Senju', 'Second Hokage', 88, 96, 97, 95, 88),
+          makeChar('nar_22', 'Hiruzen Sarutobi', 'Professor Shinobi', 85, 86, 95, 96, 84),
+          makeChar('nar_23', 'Kisame Hoshigaki', 'Tailless Tailed Beast', 93, 86, 83, 89, 94),
+          makeChar('nar_24', 'Deidara', 'Explosive Artist', 78, 86, 87, 90, 78),
+        ],
+      },
+      {
+        id: 'bleach',
+        name: 'Bleach',
+        tagline: 'Soul Reapers, Espada & Quincy',
+        accent: '#06b6d4',
+        glow: 'rgba(6, 182, 212, 0.16)',
+        characters: [
+          makeChar('bl_1', 'Ichigo Kurosaki', 'Substitute Shinigami', 97, 98, 82, 92, 96),
+          makeChar('bl_2', 'Sosuke Aizen', 'Transcendent Strategist', 95, 95, 100, 99, 98),
+          makeChar('bl_3', 'Genryusai Yamamoto', 'Head Captain', 98, 92, 93, 95, 95),
+          makeChar('bl_4', 'Kenpachi Zaraki', 'Pure Combat Monster', 100, 91, 72, 74, 98),
+          makeChar('bl_5', 'Byakuya Kuchiki', 'Senbonzakura Noble', 87, 94, 92, 93, 88),
+          makeChar('bl_6', 'Toshiro Hitsugaya', 'Ice Prodigy', 85, 91, 91, 92, 85),
+          makeChar('bl_7', 'Kisuke Urahara', 'Master Inventor', 85, 91, 100, 98, 86),
+          makeChar('bl_8', 'Yoruichi Shihoin', 'Flash Goddess', 88, 100, 90, 89, 86),
+          makeChar('bl_9', 'Shunsui Kyoraku', 'Shadow Commander', 88, 92, 94, 96, 89),
+          makeChar('bl_10', 'Rukia Kuchiki', 'Absolute Zero', 81, 88, 87, 89, 82),
+          makeChar('bl_11', 'Renji Abarai', 'Twin Kings Roar', 90, 89, 80, 85, 89),
+          makeChar('bl_12', 'Ulquiorra Cifer', 'Fourth Espada', 93, 96, 90, 91, 94),
+          makeChar('bl_13', 'Grimmjow Jaegerjaquez', 'Panther Espada', 92, 94, 78, 82, 91),
+          makeChar('bl_14', 'Yhwach', 'Quincy Almighty', 97, 95, 97, 100, 98),
+          makeChar('bl_15', 'Uryu Ishida', 'Antithesis Archer', 83, 91, 95, 94, 85),
+          makeChar('bl_16', 'Mayuri Kurotsuchi', 'Mad Scientist', 76, 82, 99, 98, 84),
+          makeChar('bl_17', 'Unohana Retsu', 'First Kenpachi', 94, 92, 91, 93, 93),
+          makeChar('bl_18', 'Gin Ichimaru', 'God-Killing Spear', 85, 95, 94, 88, 84),
+          makeChar('bl_19', 'Coyote Starrk', 'Primera Espada', 88, 95, 89, 91, 88),
+          makeChar('bl_20', 'Ichibe Hyosube', 'Monk of Names', 95, 93, 95, 99, 96),
+          makeChar('bl_21', 'Jugram Haschwalth', 'Balance Grandmaster', 91, 93, 94, 96, 93),
+          makeChar('bl_22', 'Tosen Kaname', 'Justice Blade', 84, 88, 86, 88, 84),
+          makeChar('bl_23', 'Shinji Hirako', 'Inverted World', 84, 89, 91, 93, 85),
+          makeChar('bl_24', 'Neliel Tu Odelschwanck', 'Former Tres Espada', 90, 92, 84, 86, 90),
+        ],
+      },
+      {
+        id: 'theboys',
+        name: 'The Boys',
+        tagline: 'Vought Supes & Vigilante Crew',
+        accent: '#eab308',
+        glow: 'rgba(234, 179, 8, 0.16)',
+        characters: [
+          makeChar('tb_1', 'Homelander', 'Apex Vought Supe', 99, 97, 78, 90, 98),
+          makeChar('tb_2', 'Billy Butcher', 'Ruthless Tactician', 85, 80, 92, 86, 86),
+          makeChar('tb_3', 'Soldier Boy', 'Original Patriot', 96, 86, 82, 88, 97),
+          makeChar('tb_4', 'Queen Maeve', 'Warrior Icon', 92, 87, 84, 82, 92),
+          makeChar('tb_5', 'Starlight', 'Photokinetic Hero', 82, 84, 85, 87, 83),
+          makeChar('tb_6', 'A-Train', 'Speedster', 80, 99, 76, 80, 82),
+          makeChar('tb_7', 'Black Noir', 'Silent Assassin', 87, 88, 86, 84, 90),
+          makeChar('tb_8', 'Stormfront', 'Plasma Overlord', 91, 90, 85, 90, 91),
+          makeChar('tb_9', 'Victoria Neuman', 'Head Popper', 72, 78, 94, 95, 80),
+          makeChar('tb_10', 'Hughie Campbell', 'Temp-V Teleporter', 76, 88, 86, 84, 75),
+          makeChar('tb_11', 'Kimiko Miyashiro', 'Regenerating Berserker', 88, 89, 78, 80, 94),
+          makeChar('tb_12', 'Frenchie', 'Chemist & Tech', 72, 78, 91, 88, 74),
+          makeChar('tb_13', 'Mother’s Milk', 'Field Strategist', 79, 77, 89, 82, 80),
+          makeChar('tb_14', 'The Deep', 'Aquatic Lord', 81, 82, 68, 78, 83),
+          makeChar('tb_15', 'Ryan Butcher', 'Next-Gen Kryptonian', 95, 93, 74, 88, 94),
+          makeChar('tb_16', 'Stan Edgar', 'Corporate Mastermind', 62, 68, 99, 86, 70),
+          makeChar('tb_17', 'Translucent', 'Carbon Skin', 78, 79, 77, 83, 92),
+          makeChar('tb_18', 'Lamplighter', 'Pyrokinetic', 75, 78, 78, 84, 76),
+          makeChar('tb_19', 'Cindy', 'Telekinetic Escapee', 84, 80, 76, 92, 88),
+          makeChar('tb_20', 'Crimson Countess', 'Explosive Energy', 76, 78, 76, 84, 77),
+          makeChar('tb_21', 'Gunpowder', 'Ricochet Marksman', 74, 80, 82, 79, 76),
+          makeChar('tb_22', 'Supersonic', 'Sonic Clap', 81, 83, 79, 81, 81),
+          makeChar('tb_23', 'Tek Knight', 'Deduction Suit', 80, 81, 93, 86, 82),
+          makeChar('tb_24', 'Marie Moreau', 'Blood Bender', 82, 82, 83, 93, 84),
+        ],
+      },
+      {
+        id: 'xmen',
+        name: 'X-Men',
+        tagline: 'Omega Mutants & Brotherhood',
+        accent: '#a855f7',
+        glow: 'rgba(168, 85, 247, 0.16)',
+        characters: [
+          makeChar('xm_1', 'Jean Grey', 'Phoenix Force', 88, 90, 90, 100, 92),
+          makeChar('xm_2', 'Magneto', 'Master of Magnetism', 92, 88, 95, 98, 91),
+          makeChar('xm_3', 'Professor X', 'Omega Telepath', 62, 70, 99, 96, 68),
+          makeChar('xm_4', 'Wolverine', 'Adamantium Berserker', 89, 87, 84, 80, 98),
+          makeChar('xm_5', 'Storm', 'Weather Goddess', 84, 90, 88, 97, 85),
+          makeChar('xm_6', 'Cyclops', 'Optic Field Leader', 82, 83, 93, 86, 81),
+          makeChar('xm_7', 'Rogue', 'Power Absorber', 93, 89, 82, 94, 91),
+          makeChar('xm_8', 'Gambit', 'Kinetic Charger', 80, 88, 86, 87, 80),
+          makeChar('xm_9', 'Nightcrawler', 'Bamf Teleporter', 78, 95, 84, 89, 79),
+          makeChar('xm_10', 'Beast', 'Acrobatic Genius', 86, 85, 97, 84, 85),
+          makeChar('xm_11', 'Iceman', 'Omega Cryokinetic', 86, 89, 83, 96, 94),
+          makeChar('xm_12', 'Colossus', 'Organic Steel', 94, 78, 80, 76, 96),
+          makeChar('xm_13', 'Deadpool', 'Merc with a Mouth', 84, 88, 83, 85, 99),
+          makeChar('xm_14', 'Cable', 'Time-Travel Soldier', 88, 84, 91, 92, 89),
+          makeChar('xm_15', 'Apocalypse', 'First Mutant', 97, 88, 96, 99, 98),
+          makeChar('xm_16', 'Mystique', 'Master Infiltrator', 78, 85, 92, 91, 80),
+          makeChar('xm_17', 'Emma Frost', 'Diamond Telepath', 84, 80, 94, 92, 91),
+          makeChar('xm_18', 'Psylocke', 'Psychic Ninja', 81, 89, 87, 89, 81),
+          makeChar('xm_19', 'Magik', 'Limbo Sorceress', 84, 87, 86, 95, 85),
+          makeChar('xm_20', 'Quicksilver', 'Supersonic Mutant', 78, 99, 82, 84, 80),
+          makeChar('xm_21', 'Juggernaut', 'Unstoppable Force', 98, 82, 72, 74, 98),
+          makeChar('xm_22', 'Sabretooth', 'Feral Hunter', 88, 87, 79, 77, 92),
+          makeChar('xm_23', 'Bishop', 'Energy Absorber', 88, 83, 86, 90, 90),
+          makeChar('xm_24', 'Kitty Pryde', 'Shadowcat Phaser', 74, 84, 89, 91, 88),
+        ],
+      },
+      {
+        id: 'onepiece',
+        name: 'One Piece',
+        tagline: 'Yonko, Admirals & Grand Line Legends',
+        accent: '#e11d48',
+        glow: 'rgba(225, 29, 72, 0.16)',
+        characters: [
+          makeChar('op_1', 'Monkey D. Luffy', 'Sun God Nika', 98, 97, 78, 98, 98),
+          makeChar('op_2', 'Roronoa Zoro', 'King of Hell', 95, 93, 76, 86, 95),
+          makeChar('op_3', 'Sanji', 'Black Leg Ifrit', 91, 96, 88, 88, 92),
+          makeChar('op_4', 'Shanks', 'Red-Haired Emperor', 97, 97, 93, 95, 95),
+          makeChar('op_5', 'Kaido', 'King of the Beasts', 100, 92, 82, 92, 100),
+          makeChar('op_6', 'Whitebeard', 'Strongest Man', 100, 88, 89, 94, 98),
+          makeChar('op_7', 'Gol D. Roger', 'Pirate King', 99, 96, 91, 94, 97),
+          makeChar('op_8', 'Trafalgar Law', 'Surgeon of Death', 86, 91, 95, 99, 87),
+          makeChar('op_9', 'Eustass Kid', 'Magnetic Captain', 92, 86, 80, 90, 91),
+          makeChar('op_10', 'Dracule Mihawk', 'World’s Greatest Swordsman', 96, 95, 90, 89, 94),
+          makeChar('op_11', 'Portgas D. Ace', 'Fire Fist', 89, 91, 83, 90, 88),
+          makeChar('op_12', 'Sabo', 'Flame Emperor', 91, 92, 90, 91, 90),
+          makeChar('op_13', 'Akainu', 'Fleet Admiral Magma', 96, 89, 90, 92, 96),
+          makeChar('op_14', 'Aokiji', 'Ice Admiral', 93, 90, 89, 93, 94),
+          makeChar('op_15', 'Kizaru', 'Light Speed Admiral', 90, 100, 86, 93, 92),
+          makeChar('op_16', 'Blackbeard', 'Dark-Quake Yonko', 96, 84, 93, 98, 95),
+          makeChar('op_17', 'Big Mom', 'Soul Queen Yonko', 98, 86, 78, 95, 98),
+          makeChar('op_18', 'Boa Hancock', 'Pirate Empress', 86, 89, 87, 92, 86),
+          makeChar('op_19', 'Jinbe', 'Knight of the Sea', 91, 86, 89, 88, 92),
+          makeChar('op_20', 'Nico Robin', 'Demon Child', 82, 83, 97, 92, 82),
+          makeChar('op_21', 'Nami', 'Weather Cat Burglar', 70, 82, 94, 89, 73),
+          makeChar('op_22', 'Donquixote Doflamingo', 'Heavenly Demon', 89, 90, 93, 94, 90),
+          makeChar('op_23', 'Charlotte Katakuri', 'Future Sight Commander', 92, 94, 91, 93, 92),
+          makeChar('op_24', 'Yamato', 'Oni Princess', 93, 92, 82, 90, 93),
+        ],
+      },
+      {
+        id: 'blackclover',
+        name: 'Black Clover',
+        tagline: 'Magic Knights, Captains & Devils',
+        accent: '#10b981',
+        glow: 'rgba(16, 185, 129, 0.16)',
+        characters: [
+          makeChar('bc_1', 'Asta', 'Anti-Magic Devil Union', 98, 97, 78, 92, 97),
+          makeChar('bc_2', 'Yuno Grinberryall', 'Star & Wind Spirit', 92, 97, 91, 96, 92),
+          makeChar('bc_3', 'Yami Sukehiro', 'Dark Magic Captain', 96, 94, 88, 93, 95),
+          makeChar('bc_4', 'Julius Novachrono', 'Wizard King Time', 88, 98, 98, 100, 90),
+          makeChar('bc_5', 'Noelle Silva', 'Valkyrie Sea Dragon', 90, 92, 86, 92, 90),
+          makeChar('bc_6', 'Mereoleona Vermillion', 'Uncrowned Lioness', 97, 95, 84, 90, 96),
+          makeChar('bc_7', 'Fuegoleon Vermillion', 'Salamander Captain', 92, 90, 91, 92, 92),
+          makeChar('bc_8', 'Nozel Silva', 'Mercury Captain', 88, 91, 92, 93, 89),
+          makeChar('bc_9', 'Luck Voltia', 'Lightning Berserker', 87, 96, 78, 86, 86),
+          makeChar('bc_10', 'Magna Swing', 'Soul Chain Fighter', 85, 85, 84, 86, 87),
+          makeChar('bc_11', 'Nacht Faust', 'Shadow Vice-Captain', 88, 93, 95, 96, 89),
+          makeChar('bc_12', 'Patolli', 'Light Magic Elf', 89, 98, 87, 91, 88),
+          makeChar('bc_13', 'Licht', 'Sword Magic Leader', 95, 97, 90, 95, 93),
+          makeChar('bc_14', 'Lumiere Silvamillion', 'First Wizard King', 94, 99, 94, 96, 93),
+          makeChar('bc_15', 'Zenon Zogratis', 'Bone & Spatial Devil', 93, 92, 91, 95, 94),
+          makeChar('bc_16', 'Dante Zogratis', 'Gravity & Body Devil', 96, 91, 85, 95, 97),
+          makeChar('bc_17', 'Vanica Zogratis', 'Blood & Curse Devil', 92, 92, 82, 94, 93),
+          makeChar('bc_18', 'Lucius Zogratis', 'Soul Paladin Ruler', 96, 97, 99, 100, 97),
+          makeChar('bc_19', 'Charlotte Roselei', 'Blue Rose Captain', 86, 89, 90, 90, 87),
+          makeChar('bc_20', 'Jack the Ripper', 'Severing Mantis', 91, 93, 81, 88, 88),
+          makeChar('bc_21', 'Rill Boismortier', 'Twilight Painter', 84, 88, 85, 96, 85),
+          makeChar('bc_22', 'Dorothy Unsworth', 'Glamour Dream World', 82, 87, 89, 97, 86),
+          makeChar('bc_23', 'Charmy Pappitson', 'Dwarf Food Wolf', 88, 85, 80, 91, 89),
+          makeChar('bc_24', 'Finral Roulacase', 'Spatial Support', 70, 92, 88, 93, 76),
+        ],
+      },
+      {
+        id: 'jjk',
+        name: 'Jujutsu Kaisen',
+        tagline: 'Special Grade Sorcerers & Curses',
+        accent: '#6366f1',
+        glow: 'rgba(99, 102, 241, 0.16)',
+        characters: [
+          makeChar('jjk_1', 'Satoru Gojo', 'Limitless Six Eyes', 96, 99, 97, 100, 98),
+          makeChar('jjk_2', 'Ryomen Sukuna', 'King of Curses', 99, 98, 98, 99, 99),
+          makeChar('jjk_3', 'Yuji Itadori', 'Black Flash Vessel', 94, 93, 80, 85, 95),
+          makeChar('jjk_4', 'Megumi Fushiguro', 'Ten Shadows', 84, 88, 93, 94, 84),
+          makeChar('jjk_5', 'Nobara Kugisaki', 'Straw Doll Resonance', 78, 83, 86, 87, 79),
+          makeChar('jjk_6', 'Yuta Okkotsu', 'Mimicry Prodigy', 93, 93, 92, 98, 94),
+          makeChar('jjk_7', 'Toji Fushiguro', 'Sorcerer Killer', 96, 97, 92, 86, 94),
+          makeChar('jjk_8', 'Maki Zenin', 'Heavenly Restriction', 95, 96, 89, 85, 94),
+          makeChar('jjk_9', 'Kento Nanami', 'Ratio Overtime', 88, 86, 91, 84, 88),
+          makeChar('jjk_10', 'Aoi Todo', 'Boogie Woogie', 91, 89, 93, 90, 90),
+          makeChar('jjk_11', 'Suguru Geto', 'Cursed Spirit Manipulation', 88, 89, 93, 97, 89),
+          makeChar('jjk_12', 'Kenjaku', 'Millennium Brain', 89, 90, 100, 99, 91),
+          makeChar('jjk_13', 'Mahito', 'Idle Transfiguration', 87, 90, 90, 96, 93),
+          makeChar('jjk_14', 'Jogo', 'Volcanic Disaster', 90, 93, 84, 92, 87),
+          makeChar('jjk_15', 'Hanami', 'Forest Disaster', 91, 85, 84, 90, 94),
+          makeChar('jjk_16', 'Choso', 'Blood Manipulation', 88, 89, 87, 91, 90),
+          makeChar('jjk_17', 'Kinji Hakari', 'Idle Death Gamble', 91, 91, 86, 93, 97),
+          makeChar('jjk_18', 'Hajime Kashimo', 'Mythical Beast Amber', 92, 96, 88, 91, 90),
+          makeChar('jjk_19', 'Yuki Tsukumo', 'Star Rage Mass', 98, 91, 92, 93, 91),
+          makeChar('jjk_20', 'Hiromi Higuruma', 'Deadly Sentencing', 84, 85, 96, 94, 85),
+          makeChar('jjk_21', 'Mei Mei', 'Black Bird Strike', 84, 86, 92, 87, 84),
+          makeChar('jjk_22', 'Naobito Zenin', 'Projection Speed', 84, 96, 88, 86, 84),
+          makeChar('jjk_23', 'Toge Inumaki', 'Cursed Speech', 76, 84, 85, 89, 78),
+          makeChar('jjk_24', 'Mahoraga', 'Eight-Handled Divergent', 98, 94, 76, 97, 99),
+        ],
+      },
+    ];
+
+    // -------------------------------------------------------------------------
+    // 3. ZERO-MISMATCH SOLO CHARACTER PORTRAIT ENGINE
+    // -------------------------------------------------------------------------
+    const portraitCache = {}; // { [charId]: imageUrl | null }
+    const universePreloaded = {};
+    let superheroDatasetPromise = null;
+
+    function normKey(str) {
+      return (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+
+    function getSuperheroDataset() {
+      if (!superheroDatasetPromise) {
+        superheroDatasetPromise = fetch('https://cdn.jsdelivr.net/gh/akabab/superhero-api@0.3.0/api/all.json')
+          .then(r => (r.ok ? r.json() : []))
+          .catch(() => []);
+      }
+      return superheroDatasetPromise;
+    }
+
+    // Verified Wikipedia slugs for The Boys & fallback disambiguation
+    const WIKI_SLUGS = {
+      'Homelander': 'Homelander',
+      'Billy Butcher': 'Billy_Butcher',
+      'Soldier Boy': 'Soldier_Boy',
+      'Queen Maeve': 'Queen_Maeve',
+      'Starlight': 'Starlight_(The_Boys)',
+      'A-Train': 'A-Train_(character)',
+      'Black Noir': 'Black_Noir',
+      'Stormfront': 'Stormfront_(character)',
+      'Victoria Neuman': 'Victoria_Neuman',
+      'Hughie Campbell': 'Hughie_Campbell',
+      'Kimiko Miyashiro': 'Kimiko_Miyashiro',
+      'Frenchie': 'Frenchie_(The_Boys)',
+      'Mother’s Milk': "Mother's_Milk",
+      'The Deep': 'The_Deep_(character)',
+      'Ryan Butcher': 'Ryan_Butcher',
+      'Stan Edgar': 'Stan_Edgar',
+      'Translucent': 'Translucent_(The_Boys)',
+      'Lamplighter': 'Lamplighter_(The_Boys)',
+      'Cindy': 'Cindy_(The_Boys)',
+      'Crimson Countess': 'Crimson_Countess',
+      'Gunpowder': 'Gunpowder_(character)',
+      'Supersonic': 'Supersonic_(The_Boys)',
+      'Tek Knight': 'Tek_Knight',
+      'Marie Moreau': 'Marie_Moreau',
+    };
+
+    // AniList Media IDs per anime universe to prevent cross-series collisions
+    const ANILIST_MEDIA_IDS = {
+      naruto: [1735, 20],
+      bleach: [269, 116674],
+      onepiece: [21],
+      blackclover: [97940],
+      jjk: [113415, 145064, 131573],
+    };
+
+    // Explicit AniList alias lookup for full names / titles
+    const ANILIST_ALIASES = {
+      'Pain': ['nagato', 'pain'],
+      'Might Guy': ['mightguy', 'maitogai'],
+      'Genryusai Yamamoto': ['genryuusaishigekuniyamamoto', 'yamamoto'],
+      'Neliel Tu Odelschwanck': ['nellieltuodelschwanck', 'neliel'],
+      'Monkey D. Luffy': ['monkeydluffy', 'luffy'],
+      'Portgas D. Ace': ['portgasdace', 'ace'],
+      'Gol D. Roger': ['goldroger', 'roger'],
+      'Akainu': ['sakazuki', 'akainu'],
+      'Aokiji': ['kuzan', 'aokiji'],
+      'Kizaru': ['borsalino', 'kizaru'],
+      'Blackbeard': ['marshalldteach', 'blackbeard'],
+      'Big Mom': ['charlottelinlin', 'bigmom'],
+      'Yuno Grinberryall': ['yuno', 'yunogrinberryall'],
+      'Patolli': ['patolli', 'patri'],
+      'Lumiere Silvamillion': ['lumieresilvamillionclover', 'lumiere'],
+      'Mahoraga': ['mahoraga', 'makora'],
+    };
+
+    async function fetchAniListUniversePortraits(universe) {
+      const mediaIds = ANILIST_MEDIA_IDS[universe.id];
+      if (!mediaIds) return;
+
+      const charMap = new Map(); // normalizedName -> imageUrl
+      const query = `
+        query ($ids: [Int], $page: Int) {
+          Page(page: $page, perPage: 10) {
+            media(id_in: $ids, type: ANIME) {
+              characters(page: 1, perPage: 50, sort: [ROLE, FAVOURITES_DESC]) {
+                nodes {
+                  name { full native alternative }
+                  image { large medium }
+                }
+              }
+            }
+          }
+        }
+      `;
+
+      // Paginate character connections across pages 1..3 for complete coverage
+      const charPageQuery = `
+        query ($id: Int, $charPage: Int) {
+          Media(id: $id, type: ANIME) {
+            characters(page: $charPage, perPage: 50, sort: [ROLE, FAVOURITES_DESC]) {
+              nodes {
+                name { full alternative }
+                image { large medium }
+              }
+            }
+          }
+        }
+      `;
+
+      for (const mediaId of mediaIds) {
+        for (let p = 1; p <= 3; p++) {
+          try {
+            const res = await fetch('https://graphql.anilist.co', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify({ query: charPageQuery, variables: { id: mediaId, charPage: p } }),
+            });
+            if (!res.ok) break;
+            const json = await res.json();
+            const nodes = json?.data?.Media?.characters?.nodes || [];
+            if (!nodes.length) break;
+            for (const node of nodes) {
+              const img = node?.image?.large || node?.image?.medium;
+              if (!img || img.includes('default.jpg')) continue;
+              const full = normKey(node?.name?.full);
+              if (full && !charMap.has(full)) charMap.set(full, img);
+              for (const alt of node?.name?.alternative || []) {
+                const ak = normKey(alt);
+                if (ak && !charMap.has(ak)) charMap.set(ak, img);
+              }
+            }
+          } catch (_) {
+            break;
+          }
+        }
+      }
+
+      for (const ch of universe.characters) {
+        const candidates = [normKey(ch.name), ...(ANILIST_ALIASES[ch.name] || []).map(normKey)];
+        let found = null;
+        for (const key of candidates) {
+          if (charMap.has(key)) {
+            found = charMap.get(key);
+            break;
+          }
+        }
+        if (!found) {
+          const target = normKey(ch.name);
+          for (const [k, url] of charMap.entries()) {
+            if (k.includes(target) || target.includes(k)) {
+              found = url;
+              break;
+            }
+          }
+        }
+        portraitCache[ch.id] = found || null;
+      }
+    }
+
+    // Explicit portrait overrides for comic/live-action characters that collide in superhero-api
+    const COMIC_PORTRAIT_OVERRIDES = {
+      mcu_15: {
+        wikiSlug: 'Clint_Barton_(Marvel_Cinematic_Universe)',
+        fallbackUrl: 'https://cdn.jsdelivr.net/gh/akabab/superhero-api@0.3.0/api/images/md/313-hawkeye.jpg',
+      },
+    };
+
+    async function fetchComicUniversePortraits(universe) {
+      const allHeroes = await getSuperheroDataset();
+      const targetPublisher = universe.id === 'dcu' ? 'dc' : 'marvel';
+
+      for (const ch of universe.characters) {
+        const override = COMIC_PORTRAIT_OVERRIDES[ch.id];
+        if (override) {
+          let resolved = null;
+          if (override.wikiSlug) {
+            try {
+              const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(override.wikiSlug)}`);
+              if (res.ok) {
+                const data = await res.json();
+                if (data.type !== 'disambiguation' && data?.thumbnail?.source) {
+                  resolved = data.thumbnail.source;
+                }
+              }
+            } catch (_) {}
+          }
+          portraitCache[ch.id] = resolved || override.fallbackUrl || null;
+          continue;
+        }
+
+        const target = normKey(ch.name);
+        // First pass: exact name + publisher match (prevents Marvel Captain Marvel vs DC Shazam collision)
+        let match = allHeroes.find(h => {
+          const pub = (h?.biography?.publisher || '').toLowerCase();
+          if (!pub.includes(targetPublisher)) return false;
+          return normKey(h.name) === target || normKey(h?.biography?.fullName) === target;
+        });
+
+        // Second pass: relaxed name match within same publisher
+        if (!match) {
+          match = allHeroes.find(h => {
+            const pub = (h?.biography?.publisher || '').toLowerCase();
+            if (!pub.includes(targetPublisher)) return false;
+            const hn = normKey(h.name);
+            return hn.includes(target) || target.includes(hn);
+          });
+        }
+
+        if (match?.images?.md || match?.images?.sm) {
+          portraitCache[ch.id] = match.images.md || match.images.sm;
+        } else {
+          // Disambiguated Wikipedia summary fallback
+          const wikiTitle = encodeURIComponent(ch.name.replace(/\s+/g, '_'));
+          try {
+            const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${wikiTitle}`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.type !== 'disambiguation' && data?.thumbnail?.source) {
+                portraitCache[ch.id] = data.thumbnail.source;
+                continue;
+              }
+            }
+          } catch (_) {}
+          portraitCache[ch.id] = null;
+        }
+      }
+    }
+
+    async function fetchTheBoysPortraits(universe) {
+      for (const ch of universe.characters) {
+        const slug = WIKI_SLUGS[ch.name] || encodeURIComponent(ch.name.replace(/\s+/g, '_'));
+        let imgUrl = null;
+        try {
+          const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.type !== 'disambiguation' && data?.thumbnail?.source) {
+              imgUrl = data.thumbnail.source;
+            }
+          }
+        } catch (_) {}
+
+        if (!imgUrl) {
+          try {
+            const title = encodeURIComponent(ch.name);
+            const fandomRes = await fetch(`https://the-boys.fandom.com/api.php?action=query&titles=${title}&prop=pageimages&format=json&pithumbsize=300&origin=*`);
+            if (fandomRes.ok) {
+              const fData = await fandomRes.json();
+              const pages = fData?.query?.pages || {};
+              const firstPage = Object.values(pages)[0];
+              if (firstPage?.thumbnail?.source) imgUrl = firstPage.thumbnail.source;
+            }
+          } catch (_) {}
+        }
+        portraitCache[ch.id] = imgUrl;
+      }
+    }
+
+    async function preloadUniversePortraits(universeId) {
+      if (universePreloaded[universeId]) return;
+      universePreloaded[universeId] = true;
+      const universe = UNIVERSES.find(u => u.id === universeId);
+      if (!universe) return;
+
+      const statusEl = document.getElementById('portraitCacheStatus');
+      if (statusEl) statusEl.textContent = `Fetching ${universe.name} portraits...`;
+
+      if (ANILIST_MEDIA_IDS[universeId]) {
+        await fetchAniListUniversePortraits(universe);
+      } else if (universeId === 'theboys') {
+        await fetchTheBoysPortraits(universe);
+      } else {
+        await fetchComicUniversePortraits(universe);
+      }
+
+      if (statusEl) {
+        const loadedCount = universe.characters.filter(c => Boolean(portraitCache[c.id])).length;
+        statusEl.textContent = `${loadedCount}/${universe.characters.length} solo portraits ready`;
+      }
+      if (local.roomData && local.roomData.status === 'AUCTION') {
+        renderAuction(local.roomData);
+      }
+    }
+
+    function renderCharacterAvatarHTML(char, sizeClass = 'w-7 h-7', textClass = 'text-[10px]') {
+      const url = portraitCache[char.id];
+      const initials = char.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      if (url) {
+        return `
+          <div class="${sizeClass} rounded-full overflow-hidden bg-slate-800 border border-slate-600/80 shrink-0 relative">
+            <img src="${url}" alt="${char.name}" referrerpolicy="no-referrer"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+              class="w-full h-full object-cover object-top" />
+            <div style="display:none" class="w-full h-full items-center justify-center bg-gradient-to-br from-slate-700 to-slate-900 font-bold ${textClass} text-cyan-300">
+              ${initials}
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="${sizeClass} rounded-full bg-gradient-to-br from-slate-700 to-slate-900 border border-slate-600/80 shrink-0 flex items-center justify-center font-bold ${textClass} text-cyan-300">
+          ${initials}
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. PROCEDURAL WEB AUDIO SOUND EFFECTS (NO EXTERNAL AUDIO URLS)
+    // -------------------------------------------------------------------------
+    let audioCtx = null;
+    function playTone(freq, duration = 0.12, type = 'sine', volume = 0.12) {
+      if (!local.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    window.toggleSound = () => {
+      local.soundEnabled = !local.soundEnabled;
+      document.getElementById('soundOnIcon').classList.toggle('hidden', !local.soundEnabled);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', local.soundEnabled);
+    };
+
+    // -------------------------------------------------------------------------
+    // 5. LOCAL CLIENT STATE & UTILITY HELPERS
+    // -------------------------------------------------------------------------
+    function defaultDraftRules() {
+      const defaultTeams = 3;
+      return {
+        universeId: 'mcu',
+        teamCount: defaultTeams,
+        squadSize: 4,
+        poolSize: defaultTeams * 6,
+        budgetHalf: 40, // ₹20.0
+        bidStepHalf: 1, // ₹0.5
+        timerSeconds: 10,
+      };
+    }
+
+    const local = {
+      playerName: '',
+      roomId: null,
+      roomData: null,
+      draftRules: defaultDraftRules(),
+      soundEnabled: true,
+      timerRAF: null,
+      aiTimeout: null,
+      aiLobbyInterval: null,
+      aiLobbySecondsLeft: 5,
+      lastRevealedSerial: null,
+      lastWholeSecond: 10,
+      hostResolving: false,
+    };
+
+    const TEAM_COLORS = [
+      { border: 'border-cyan-500/50', text: 'text-cyan-300', bg: 'bg-cyan-500/15', badge: 'bg-cyan-500 text-slate-950' },
+      { border: 'border-rose-500/50', text: 'text-rose-300', bg: 'bg-rose-500/15', badge: 'bg-rose-500 text-white' },
+      { border: 'border-amber-500/50', text: 'text-amber-300', bg: 'bg-amber-500/15', badge: 'bg-amber-400 text-slate-950' },
+      { border: 'border-emerald-500/50', text: 'text-emerald-300', bg: 'bg-emerald-500/15', badge: 'bg-emerald-400 text-slate-950' },
+      { border: 'border-violet-500/50', text: 'text-violet-300', bg: 'bg-violet-500/15', badge: 'bg-violet-500 text-white' },
+      { border: 'border-orange-500/50', text: 'text-orange-300', bg: 'bg-orange-500/15', badge: 'bg-orange-500 text-white' },
+    ];
+
+    function formatRupees(halfUnits) {
+      return '₹' + (Number(halfUnits || 0) / 2).toFixed(1);
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const colors = {
+        info: 'border-cyan-500/50 bg-slate-900/95 text-cyan-200',
+        success: 'border-emerald-500/50 bg-slate-900/95 text-emerald-200',
+        error: 'border-rose-500/50 bg-slate-900/95 text-rose-200',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold animate-pop-in ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function showScreen(screenId) {
+      ['welcomeScreen', 'lobbyScreen', 'auctionScreen', 'verdictScreen'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== screenId);
+      });
+    }
+
+    function isHost() {
+      return Boolean(local.roomData && currentUser && local.roomData.hostUid === currentUser.uid);
+    }
+
+    function isRoomController(room = local.roomData) {
+      return Boolean(room && (isHost() || room.isAIHost));
+    }
+
+    // Cryptographic Fisher-Yates shuffle for true unbiased randomization every match
+    function cryptoShuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const buf = new Uint32Array(1);
+        window.crypto.getRandomValues(buf);
+        const j = buf[0] % (i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function generateRoomId() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      const buf = new Uint32Array(6);
+      window.crypto.getRandomValues(buf);
+      for (let i = 0; i < 6; i++) out += chars[buf[i] % chars.length];
+      return out;
+    }
+
+    window.copyRoomCode = () => {
+      if (!local.roomId) return;
+      const temp = document.createElement('textarea');
+      temp.value = local.roomId;
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied Room ID: ${local.roomId}`, 'success');
+      } catch (_) {
+        showToast(`Room ID: ${local.roomId}`, 'info');
+      }
+      temp.remove();
+    };
+
+    // -------------------------------------------------------------------------
+    // 6. WELCOME SCREEN & ROOM CREATION / JOIN HANDLERS
+    // -------------------------------------------------------------------------
+    window.confirmPlayerName = () => {
+      const raw = (document.getElementById('playerNameInput').value || '').trim();
+      if (!raw) {
+        showToast('Please enter your Captain Name first!', 'error');
+        return;
+      }
+      local.playerName = raw;
+      localStorage.setItem('vw_player_name', raw);
+      document.getElementById('headerPlayerName').textContent = raw;
+      document.getElementById('headerPlayerBadge').classList.remove('hidden');
+      document.getElementById('headerPlayerBadge').classList.add('flex');
+      document.getElementById('welcomeActiveName').textContent = raw;
+      document.getElementById('captainNameStep').classList.add('hidden');
+      document.getElementById('roomActionCards').classList.remove('hidden');
+      playTone(520, 0.1, 'triangle', 0.1);
+    };
+
+    window.editPlayerName = () => {
+      document.getElementById('roomActionCards').classList.add('hidden');
+      document.getElementById('captainNameStep').classList.remove('hidden');
+      const input = document.getElementById('playerNameInput');
+      input.focus();
+      input.select();
+    };
+
+    function showJoinError(msg) {
+      const errBanner = document.getElementById('joinRoomErrorBanner');
+      if (errBanner) {
+        errBanner.textContent = msg;
+        errBanner.classList.remove('hidden');
+      }
+      showToast(msg, 'error');
+    }
+
+    function clearAIHostLobbyCountdown() {
+      if (local.aiLobbyInterval) {
+        clearInterval(local.aiLobbyInterval);
+        local.aiLobbyInterval = null;
+      }
+    }
+
+    function startAIHostLobbyCountdown() {
+      clearAIHostLobbyCountdown();
+      local.aiLobbySecondsLeft = 5;
+      const badge = document.getElementById('aiHostCountdownBadge');
+      if (badge) badge.textContent = `Starting in ${local.aiLobbySecondsLeft}s`;
+
+      local.aiLobbyInterval = setInterval(() => {
+        if (!local.roomData || !local.roomData.isAIHost || local.roomData.status !== 'LOBBY') {
+          clearAIHostLobbyCountdown();
+          return;
+        }
+        local.aiLobbySecondsLeft -= 1;
+        if (badge) badge.textContent = `Starting in ${Math.max(0, local.aiLobbySecondsLeft)}s`;
+        if (local.aiLobbySecondsLeft <= 0) {
+          clearAIHostLobbyCountdown();
+          window.triggerAIHostStartNow();
+        }
+      }, 1000);
+    }
+
+    window.triggerAIHostStartNow = async function () {
+      clearAIHostLobbyCountdown();
+      if (!local.roomData || !local.roomData.isAIHost || local.roomData.status !== 'LOBBY') return;
+      await startAuctionInternal(local.roomData);
+    };
+
+    window.handleCreateRoom = () => {
+      if (!local.playerName) return confirmPlayerName();
+      local.roomId = null;
+      local.roomData = null;
+      local.draftRules = defaultDraftRules();
+      document.getElementById('headerRoomBadge').classList.add('hidden');
+      document.getElementById('leaveRoomBtn').classList.remove('hidden');
+      showScreen('lobbyScreen');
+      renderCreateRoomSetup();
+    };
+
+    window.confirmCreateRoom = async () => {
+      if (!local.playerName) return confirmPlayerName();
+      const rules = { ...local.draftRules };
+      const roomId = generateRoomId();
+      const teams = [];
+      for (let i = 0; i < rules.teamCount; i++) {
+        if (i === 0) {
+          teams.push({
+            id: 0,
+            name: 'Team 1',
+            captainUid: currentUser.uid,
+            captainName: local.playerName,
+            isAI: false,
+            budgetHalf: rules.budgetHalf,
+            roster: [],
+          });
+        } else {
+          teams.push({
+            id: i,
+            name: `Team ${i + 1}`,
+            captainUid: null,
+            captainName: null,
+            isAI: false,
+            budgetHalf: rules.budgetHalf,
+            roster: [],
+          });
+        }
+      }
+
+      const newRoom = {
+        roomId,
+        hostUid: currentUser.uid,
+        hostName: local.playerName,
+        isAIHost: false,
+        status: 'LOBBY',
+        createdAt: Date.now(),
+        rules,
+        players: [{ uid: currentUser.uid, name: local.playerName }],
+        teams,
+        pool: [],
+        auction: {
+          activeSerial: null,
+          phase: 'BIDDING',
+          currentBidHalf: 0,
+          highestBidderId: null,
+          passedTeamIds: [],
+          timerEndsAt: 0,
+          transitionEndsAt: 0,
+          isPaused: false,
+          pausedRemainingMs: 0,
+          lastResult: null,
+        },
+        logs: [{ text: `🏟️ Room ${roomId} created by ${local.playerName}`, type: 'info', time: nowTime() }],
+      };
+
+      await writeRoom(roomId, newRoom);
+      subscribeToRoom(roomId);
+      showToast(`Created Room ${roomId}`, 'success');
+    };
+
+    window.handleJoinRoom = async () => {
+      if (!local.playerName) return confirmPlayerName();
+      const codeInput = document.getElementById('joinRoomCodeInput');
+      const errBanner = document.getElementById('joinRoomErrorBanner');
+      if (errBanner) errBanner.classList.add('hidden');
+
+      const code = (codeInput?.value || '').trim().toUpperCase();
+      if (!code || code.length < 4) {
+        showJoinError('Please enter a valid Room ID.');
+        return;
+      }
+
+      // Standard Room Join with Late-Joiner Block
+      const room = await readRoom(code);
+      if (!room) {
+        showJoinError(`Room "${code}" not found. Check the Room ID and try again.`);
+        return;
+      }
+      if (room.status === 'AUCTION') {
+        showJoinError('Room already started — you cannot join an auction that is already in progress.');
+        return;
+      }
+      if (room.status === 'VERDICT' || room.status !== 'LOBBY') {
+        showJoinError('Room already started and has already finished.');
+        return;
+      }
+
+      const players = [...(room.players || [])];
+      if (!players.some(p => p.uid === currentUser.uid)) {
+        players.push({ uid: currentUser.uid, name: local.playerName });
+      }
+      await patchRoom(code, {
+        players,
+        logs: [{ text: `🎟️ ${local.playerName} joined the lobby`, type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+      });
+      subscribeToRoom(code);
+    };
+
+    window.leaveRoomToWelcome = () => {
+      clearAIHostLobbyCountdown();
+      clearTimeout(local.aiTimeout);
+      stopTimerLoop();
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
+      local.roomId = null;
+      local.roomData = null;
+      local.lastRevealedSerial = null;
+      document.getElementById('headerRoomBadge').classList.add('hidden');
+      document.getElementById('leaveRoomBtn').classList.add('hidden');
+      showScreen('welcomeScreen');
+    };
+
+    // -------------------------------------------------------------------------
+    // 7. MASTER ROOM SNAPSHOT ROUTER
+    // -------------------------------------------------------------------------
+    function handleRoomSnapshot(room) {
+      local.roomData = room;
+
+      // Update Header Room Pill
+      document.getElementById('headerRoomCode').textContent = room.roomId;
+      document.getElementById('headerRoomBadge').classList.remove('hidden');
+      document.getElementById('headerRoomBadge').classList.add('flex');
+      document.getElementById('leaveRoomBtn').classList.remove('hidden');
+
+      // Update Ambient Universe Glow
+      const univ = UNIVERSES.find(u => u.id === room.rules.universeId) || UNIVERSES[0];
+      document.getElementById('ambientBackdrop').style.background =
+        `radial-gradient(circle at 20% 15%, ${univ.glow}, transparent 48%), radial-gradient(circle at 80% 85%, rgba(139, 92, 246, 0.14), transparent 48%), #07090f`;
+
+      // Preload selected universe portraits in background
+      preloadUniversePortraits(univ.id);
+
+      if (room.status === 'LOBBY') {
+        stopTimerLoop();
+        clearTimeout(local.aiTimeout);
+        showScreen('lobbyScreen');
+        renderLobby(room);
+      } else if (room.status === 'AUCTION') {
+        clearAIHostLobbyCountdown();
+        showScreen('auctionScreen');
+        renderAuction(room);
+      } else if (room.status === 'VERDICT') {
+        clearAIHostLobbyCountdown();
+        stopTimerLoop();
+        clearTimeout(local.aiTimeout);
+        showScreen('verdictScreen');
+        renderVerdict(room);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. LOBBY RENDERING & HOST RULE UPDATES
+    // -------------------------------------------------------------------------
+    function renderUniverseAndRules(rules, editable) {
+      const univ = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
+      document.getElementById('ambientBackdrop').style.background =
+        `radial-gradient(circle at 20% 15%, ${univ.glow}, transparent 48%), radial-gradient(circle at 80% 85%, rgba(139, 92, 246, 0.14), transparent 48%), #07090f`;
+
+      const grid = document.getElementById('universeGrid');
+      grid.innerHTML = UNIVERSES.map(u => {
+        const selected = u.id === rules.universeId;
+        return `
+          <button type="button" ${editable ? `onclick="hostSelectUniverse('${u.id}')"` : 'disabled'}
+            class="p-3 rounded-2xl text-left border transition ${
+              selected
+                ? 'bg-slate-900 border-cyan-400 shadow-lg shadow-cyan-500/15'
+                : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+            } ${!editable ? 'cursor-default' : 'cursor-pointer'}">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-display text-xl text-white">${u.name}</span>
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${u.accent}"></span>
+            </div>
+            <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.tagline}</p>
+          </button>
+        `;
+      }).join('');
+
+      const teamSel = document.getElementById('ruleTeamCount');
+      const squadSel = document.getElementById('ruleSquadSize');
+      const poolInp = document.getElementById('rulePoolSize');
+      const budgetSel = document.getElementById('ruleBudget');
+      const stepSel = document.getElementById('ruleBidStep');
+      const timerSel = document.getElementById('ruleTimer');
+
+      teamSel.value = String(rules.teamCount);
+      squadSel.value = String(rules.squadSize);
+      poolInp.min = String(rules.teamCount * rules.squadSize);
+      poolInp.max = '24';
+      poolInp.value = String(rules.poolSize);
+      budgetSel.value = String(rules.budgetHalf);
+      stepSel.value = String(rules.bidStepHalf);
+      timerSel.value = String(rules.timerSeconds);
+
+      document.getElementById('poolDefaultHint').textContent = `(Default ${rules.teamCount * 6})`;
+      [teamSel, squadSel, poolInp, budgetSel, stepSel, timerSel].forEach(el => {
+        el.disabled = !editable;
+      });
+      document.getElementById('rulesLockBadge').textContent = editable ? 'Editable by You (Host)' : 'Locked by Host';
+    }
+
+    function renderCreateRoomSetup() {
+      const rules = local.draftRules;
+      preloadUniversePortraits(rules.universeId);
+
+      const badge = document.getElementById('lobbyStatusBadge');
+      badge.textContent = 'Room Setup';
+      badge.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+      document.getElementById('lobbyHostTag').textContent = `Host: ${local.playerName}`;
+      document.getElementById('lobbyScreenTitle').textContent = 'CREATE AUCTION ROOM';
+
+      document.getElementById('lobbyRoomCodeBox').classList.add('hidden');
+      document.getElementById('lobbyCaptainsCol').classList.add('hidden');
+      document.getElementById('createRoomConfirmContainer').classList.remove('hidden');
+
+      const configCol = document.getElementById('lobbyConfigCol');
+      configCol.className = 'lg:col-span-12 max-w-4xl mx-auto w-full space-y-6';
+
+      renderUniverseAndRules(rules, true);
+    }
+
+    function renderLobby(room) {
+      const host = isHost();
+      const aiHosted = Boolean(room.isAIHost);
+      const rules = room.rules;
+
+      const badge = document.getElementById('lobbyStatusBadge');
+      badge.textContent = 'Lobby Open';
+      badge.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      document.getElementById('lobbyHostTag').textContent = `Hosted by ${room.hostName}`;
+      document.getElementById('lobbyScreenTitle').textContent = 'PRE-AUCTION WAR ROOM';
+
+      document.getElementById('lobbyRoomCodeBox').classList.remove('hidden');
+      document.getElementById('lobbyRoomCodeDisplay').textContent = room.roomId;
+      document.getElementById('lobbyCaptainsCol').classList.remove('hidden');
+      document.getElementById('createRoomConfirmContainer').classList.add('hidden');
+
+      const configCol = document.getElementById('lobbyConfigCol');
+      configCol.className = 'lg:col-span-7 space-y-6';
+
+      document.getElementById('lobbyPlayersCount').textContent = `${room.players.length} Player${room.players.length === 1 ? '' : 's'} in Lobby`;
+
+      renderUniverseAndRules(rules, host);
+
+      const filledCount = room.teams.filter(t => Boolean(t.captainUid) || Boolean(t.isAI)).length;
+      const openSlotsCount = room.teams.length - filledCount;
+
+      const waitingBanner = document.getElementById('lobbyWaitingPlayersBanner');
+      waitingBanner.classList.toggle('hidden', openSlotsCount === 0);
+      document.getElementById('lobbySlotsCountBadge').textContent = `${filledCount} / ${room.teams.length} Filled`;
+
+      // Render Team Captain Slots
+      const teamsList = document.getElementById('lobbyTeamsList');
+      teamsList.innerHTML = room.teams.map((t, idx) => {
+        const color = TEAM_COLORS[idx % TEAM_COLORS.length];
+        const isMine = t.captainUid === currentUser.uid;
+        const claimedByHuman = Boolean(t.captainUid);
+        const isAI = !claimedByHuman && Boolean(t.isAI);
+
+        let captainLabelHtml = '';
+        if (claimedByHuman) {
+          captainLabelHtml = `Captain: <span class="text-white">${t.captainName}</span>`;
+        } else if (isAI) {
+          captainLabelHtml = `Captain: <span class="text-indigo-300">${t.captainName || `AI Bot ${idx + 1}`}</span> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">AI Bot</span>`;
+        } else {
+          captainLabelHtml = `<span class="text-amber-300/90 italic">Waiting for player to join...</span>`;
+        }
+
+        let actionBtn = '';
+        if (!aiHosted) {
+          if (isMine) {
+            actionBtn = `<button onclick="claimTeamSlot(${t.id}, false)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300">Leave Slot</button>`;
+          } else if (!claimedByHuman && !isAI) {
+            actionBtn = `<button onclick="claimTeamSlot(${t.id}, true)" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-[11px] font-bold text-cyan-200">Claim Captain</button>`;
+          } else if (isAI && host) {
+            actionBtn = `<button onclick="removeAISlot(${t.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300">Remove AI</button>`;
+          }
+        }
+        return `
+          <div class="p-3.5 rounded-2xl bg-slate-900/90 border ${isMine ? color.border : 'border-slate-800'} flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${color.badge}">${t.name}</span>
+                ${isMine ? '<span class="text-[10px] font-bold uppercase text-emerald-300">(You)</span>' : ''}
+              </div>
+              <p class="text-xs font-semibold text-slate-200 mt-1">
+                ${captainLabelHtml}
+              </p>
+            </div>
+            ${actionBtn}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('hostStartContainer').classList.toggle('hidden', !host);
+      document.getElementById('fillRemainingAIBtn').classList.toggle('hidden', !host || openSlotsCount === 0);
+      document.getElementById('guestWaitingBanner').classList.toggle('hidden', host || aiHosted);
+      document.getElementById('aiHostStatusBanner').classList.toggle('hidden', !aiHosted);
+    }
+
+    window.hostSelectUniverse = async (universeId) => {
+      if (!local.roomId || !local.roomData) {
+        local.draftRules = { ...local.draftRules, universeId };
+        renderCreateRoomSetup();
+        return;
+      }
+      if (!isHost()) return;
+      const updatedRules = { ...local.roomData.rules, universeId };
+      await patchRoom(local.roomId, { rules: updatedRules });
+    };
+
+    window.hostUpdateRules = async () => {
+      const prev = local.roomId && local.roomData ? local.roomData.rules : local.draftRules;
+      const teamCount = parseInt(document.getElementById('ruleTeamCount').value, 10) || 3;
+      const squadSize = parseInt(document.getElementById('ruleSquadSize').value, 10) || 4;
+      const minPool = teamCount * squadSize;
+      let poolSize = parseInt(document.getElementById('rulePoolSize').value, 10) || teamCount * 6;
+      if (teamCount !== prev.teamCount) {
+        poolSize = Math.min(24, Math.max(minPool, teamCount * 6));
+      } else {
+        poolSize = Math.min(24, Math.max(minPool, poolSize));
+      }
+      const budgetHalf = parseInt(document.getElementById('ruleBudget').value, 10) || 40;
+      const bidStepHalf = parseInt(document.getElementById('ruleBidStep').value, 10) || 1;
+      const timerSeconds = parseInt(document.getElementById('ruleTimer').value, 10) || 10;
+
+      if (!local.roomId || !local.roomData) {
+        local.draftRules = { ...prev, teamCount, squadSize, poolSize, budgetHalf, bidStepHalf, timerSeconds };
+        renderCreateRoomSetup();
+        return;
+      }
+
+      if (!isHost()) return;
+
+      // Rebuild teams array preserving existing human captains and AI slots up to teamCount
+      const oldTeams = local.roomData.teams || [];
+      const teams = [];
+      for (let i = 0; i < teamCount; i++) {
+        const existing = oldTeams[i];
+        const hasHuman = Boolean(existing && existing.captainUid);
+        const isExistingAI = Boolean(existing && !hasHuman && existing.isAI);
+        teams.push({
+          id: i,
+          name: `Team ${i + 1}`,
+          captainUid: hasHuman ? existing.captainUid : null,
+          captainName: hasHuman ? existing.captainName : (isExistingAI ? (existing.captainName || `AI Bot ${i + 1}`) : null),
+          isAI: isExistingAI,
+          budgetHalf,
+          roster: [],
+        });
+      }
+
+      await patchRoom(local.roomId, {
+        rules: { ...prev, teamCount, squadSize, poolSize, budgetHalf, bidStepHalf, timerSeconds },
+        teams,
+      });
+    };
+
+    window.claimTeamSlot = async (teamId, claim) => {
+      if (!local.roomData || local.roomData.isAIHost) return;
+      const teams = local.roomData.teams.map(t => {
+        if (claim && t.captainUid === currentUser.uid) {
+          return { ...t, captainUid: null, captainName: null, isAI: false };
+        }
+        if (t.id === teamId) {
+          if (claim && !t.captainUid && !t.isAI) {
+            return { ...t, captainUid: currentUser.uid, captainName: local.playerName, isAI: false };
+          }
+          if (!claim && t.captainUid === currentUser.uid) {
+            return { ...t, captainUid: null, captainName: null, isAI: false };
+          }
+        }
+        return t;
+      });
+      await patchRoom(local.roomId, { teams });
+    };
+
+    window.fillRemainingSlotsWithAI = async () => {
+      if (!isHost() || !local.roomData) return;
+      let filled = 0;
+      const teams = local.roomData.teams.map((t, idx) => {
+        if (!t.captainUid && !t.isAI) {
+          filled += 1;
+          return {
+            ...t,
+            captainUid: null,
+            captainName: `AI Bot ${idx + 1}`,
+            isAI: true,
+          };
+        }
+        return t;
+      });
+      if (!filled) return;
+      await patchRoom(local.roomId, {
+        teams,
+        logs: [
+          { text: `🤖 ${local.playerName} filled ${filled} remaining slot${filled > 1 ? 's' : ''} with AI Bots.`, type: 'info', time: nowTime() },
+          ...(local.roomData.logs || []),
+        ].slice(0, 40),
+      });
+      showToast(`Filled ${filled} remaining slot${filled > 1 ? 's' : ''} with AI Bots!`, 'success');
+    };
+
+    window.removeAISlot = async (teamId) => {
+      if (!isHost() || !local.roomData) return;
+      const teams = local.roomData.teams.map(t => {
+        if (t.id === teamId && !t.captainUid && t.isAI) {
+          return { ...t, captainUid: null, captainName: null, isAI: false };
+        }
+        return t;
+      });
+      await patchRoom(local.roomId, { teams });
+    };
+
+    // -------------------------------------------------------------------------
+    // 9. START AUCTION & SEQUENTIAL AUTO-QUEUE ENGINE
+    // -------------------------------------------------------------------------
+    async function startAuctionInternal(room) {
+      const rules = room.rules;
+      const universe = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
+      const shuffled = cryptoShuffle(universe.characters).slice(0, rules.poolSize);
+      const pool = shuffled.map((char, idx) => ({
+        serial: idx + 1,
+        char,
+        status: idx === 0 ? 'ACTIVE' : 'HIDDEN',
+        soldToTeamId: null,
+        soldPriceHalf: 0,
+      }));
+
+      const teams = room.teams.map(t => ({
+        ...t,
+        isAI: !t.captainUid,
+        captainName: t.captainName || `AI Bot ${t.id + 1}`,
+        budgetHalf: rules.budgetHalf,
+        roster: [],
+      }));
+
+      const firstChar = pool[0].char;
+      const timerEndsAt = Date.now() + rules.timerSeconds * 1000;
+
+      await patchRoom(local.roomId, {
+        status: 'AUCTION',
+        teams,
+        pool,
+        auction: {
+          activeSerial: 1,
+          phase: 'BIDDING',
+          currentBidHalf: 0,
+          highestBidderId: null,
+          passedTeamIds: [],
+          timerEndsAt,
+          transitionEndsAt: 0,
+          isPaused: false,
+          pausedRemainingMs: 0,
+          lastResult: null,
+        },
+        logs: [
+          { text: `🎲 Lot #1 revealed: ${firstChar.name} (${firstChar.ovr} OVR)`, type: 'info', time: nowTime() },
+          { text: `🚀 Auction started in ${universe.name} (${rules.poolSize} characters in auto-queue)!`, type: 'info', time: nowTime() },
+          ...(room.logs || []),
+        ].slice(0, 40),
+      });
+    }
+
+    window.hostStartAuction = async () => {
+      if (!isHost() || !local.roomData) return;
+      const openSlots = (local.roomData.teams || []).filter(t => !t.captainUid && !t.isAI);
+      if (openSlots.length > 0) {
+        showToast('Wait for players to join or click "Fill Remaining Slots with AI Bots" first!', 'error');
+        return;
+      }
+      await startAuctionInternal(local.roomData);
+    };
+
+    // -------------------------------------------------------------------------
+    // 10. LIVE AUCTION ARENA RENDERING & BIDDING LOGIC
+    // -------------------------------------------------------------------------
+    function renderAuction(room) {
+      const rules = room.rules;
+      const auction = room.auction;
+      const universe = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
+      const host = isHost();
+
+      document.getElementById('arenaUniverseBadge').textContent = `${universe.name} VERSE`;
+      document.getElementById('arenaLotProgressText').textContent = `Lot ${auction.activeSerial || 1} / ${room.pool.length}`;
+      document.getElementById('squadTargetBadge').textContent = `Target: ${rules.squadSize} / Team`;
+
+      // Pause & Host Controls
+      document.getElementById('pausedGlobalBanner').classList.toggle('hidden', !auction.isPaused);
+      document.getElementById('hostArenaControls').classList.toggle('hidden', !host);
+      if (host) {
+        const pauseBtn = document.getElementById('hostPauseResumeBtn');
+        pauseBtn.textContent = auction.isPaused ? '▶ Resume Auction' : '⏸ Pause Auction';
+      }
+
+      // Pool Queue Progress Strip
+      const strip = document.getElementById('poolQueueStrip');
+      strip.innerHTML = room.pool.map(item => {
+        let cls = 'bg-slate-900 border-slate-800 text-slate-500';
+        let label = `#${item.serial}`;
+        if (item.status === 'ACTIVE') {
+          cls = 'bg-cyan-500/25 border-cyan-400 text-cyan-200 font-extrabold ring-2 ring-cyan-400/30';
+          label = `#${item.serial} LIVE`;
+        } else if (item.status === 'SOLD') {
+          cls = 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300';
+          label = `#${item.serial} ✓`;
+        } else if (item.status === 'UNSOLD') {
+          cls = 'bg-slate-800/80 border-slate-700 text-slate-400 line-through';
+        }
+        return `<span class="shrink-0 px-2.5 py-1 rounded-lg border font-mono text-[11px] ${cls}">${label}</span>`;
+      }).join('');
+
+      // Phase: Between-Lot Result Banner vs Active Bidding Card
+      const resultBanner = document.getElementById('lotResultBanner');
+      const activeCard = document.getElementById('activeLotCard');
+
+      if (auction.phase === 'RESULT' && auction.lastResult) {
+        resultBanner.classList.remove('hidden');
+        activeCard.classList.add('hidden');
+        const res = auction.lastResult;
+        const badge = document.getElementById('lotResultBadge');
+        badge.textContent = res.sold ? 'SOLD!' : 'UNSOLD (SKIPPED)';
+        badge.className = res.sold
+          ? 'inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-emerald-500/20 text-emerald-300'
+          : 'inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-slate-700 text-slate-300';
+        document.getElementById('lotResultAvatar').innerHTML = renderCharacterAvatarHTML(res.char, 'w-14 h-14 !rounded-2xl', 'text-base');
+        document.getElementById('lotResultCharName').textContent = res.char.name;
+        document.getElementById('lotResultDetail').textContent = res.sold
+          ? `Drafted by ${res.teamName} for ${formatRupees(res.priceHalf)}`
+          : 'No bids placed — moving to next character in queue';
+      } else {
+        resultBanner.classList.add('hidden');
+        activeCard.classList.remove('hidden');
+
+        const activeItem = room.pool.find(p => p.serial === auction.activeSerial) || room.pool[0];
+        if (activeItem) {
+          const ch = activeItem.char;
+          if (local.lastRevealedSerial !== activeItem.serial) {
+            local.lastRevealedSerial = activeItem.serial;
+            playTone(620, 0.14, 'triangle', 0.12);
+          }
+
+          document.getElementById('activeLotSerialBadge').textContent = `LOT #${activeItem.serial}`;
+          document.getElementById('activeCharRoleBadge').textContent = ch.role;
+          document.getElementById('activeCharName').textContent = ch.name;
+          document.getElementById('activeCharOvr').textContent = `${ch.ovr} OVR`;
+
+          // Render solo character portrait beside name
+          const portraitFrame = document.getElementById('activeCharPortraitFrame');
+          portraitFrame.style.borderColor = universe.accent;
+          portraitFrame.innerHTML = renderCharacterAvatarHTML(ch, 'w-full h-full !rounded-none !border-0', 'text-xl');
+
+          // Render 5 Stats
+          const statLabels = [
+            { key: 'str', label: 'STR' },
+            { key: 'spd', label: 'SPD' },
+            { key: 'iq', label: 'IQ' },
+            { key: 'ver', label: 'VER' },
+            { key: 'dur', label: 'DUR' },
+          ];
+          document.getElementById('activeCharStatsGrid').innerHTML = statLabels.map(s => `
+            <div class="p-2 rounded-xl bg-slate-900/90 border border-slate-800">
+              <p class="text-[10px] font-bold text-slate-400">${s.label}</p>
+              <p class="font-mono text-sm sm:text-base font-extrabold text-white">${ch.stats[s.key]}</p>
+            </div>
+          `).join('');
+
+          // Highest Bid & Leader
+          const hasBid = auction.currentBidHalf > 0 && auction.highestBidderId !== null;
+          const leaderTeam = hasBid ? room.teams.find(t => t.id === auction.highestBidderId) : null;
+          document.getElementById('currentBidAmount').textContent = hasBid ? formatRupees(auction.currentBidHalf) : 'OPENING';
+          document.getElementById('currentLeaderText').textContent = leaderTeam
+            ? `${leaderTeam.name} (${leaderTeam.captainName})`
+            : `Starts at ${formatRupees(rules.bidStepHalf)}`;
+
+          // Human Captain Bidding Controls
+          const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
+          const step1Target = hasBid ? auction.currentBidHalf + rules.bidStepHalf : rules.bidStepHalf;
+          const step2Target = step1Target + rules.bidStepHalf;
+
+          const btn1 = document.getElementById('bidStep1Btn');
+          const btn2 = document.getElementById('bidStep2Btn');
+          const passBtn = document.getElementById('passLotBtn');
+
+          btn1.textContent = `Bid ${formatRupees(step1Target)}`;
+          btn2.textContent = `Bid ${formatRupees(step2Target)}`;
+
+          if (!myTeam) {
+            document.getElementById('myTeamStatusLine').textContent = 'Spectating (No team claimed)';
+            document.getElementById('myMaxBidHint').textContent = '';
+            btn1.disabled = true;
+            btn2.disabled = true;
+            passBtn.disabled = true;
+          } else {
+            const slotsLeft = rules.squadSize - myTeam.roster.length;
+            const isFull = slotsLeft <= 0;
+            const alreadyLeading = auction.highestBidderId === myTeam.id;
+            const hasPassed = (auction.passedTeamIds || []).includes(myTeam.id);
+
+            document.getElementById('myTeamStatusLine').textContent =
+              `${myTeam.name} • Budget: ${formatRupees(myTeam.budgetHalf)} • Squad: ${myTeam.roster.length}/${rules.squadSize}`;
+            document.getElementById('myMaxBidHint').textContent = isFull
+              ? 'Squad Full'
+              : `Max Bid: ${formatRupees(myTeam.budgetHalf)}`;
+
+            const baseDisabled = auction.isPaused || isFull || alreadyLeading || hasPassed;
+            btn1.disabled = baseDisabled || myTeam.budgetHalf < step1Target;
+            btn2.disabled = baseDisabled || myTeam.budgetHalf < step2Target;
+            passBtn.disabled = auction.isPaused || isFull || alreadyLeading || hasPassed;
+          }
+        }
+      }
+
+      // Render Live Squads & Budgets Sidebar
+      const teamsContainer = document.getElementById('arenaTeamsContainer');
+      teamsContainer.innerHTML = room.teams.map((t, idx) => {
+        const color = TEAM_COLORS[idx % TEAM_COLORS.length];
+        const isMine = t.captainUid === currentUser.uid;
+        const isLeader = auction.highestBidderId === t.id && auction.phase === 'BIDDING';
+        const rosterHTML = t.roster.map(entry => `
+          <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-xl bg-slate-950/80 border border-slate-800/80">
+            <div class="flex items-center gap-2 min-w-0">
+              ${renderCharacterAvatarHTML(entry.char, 'w-7 h-7', 'text-[10px]')}
+              <span class="text-xs font-semibold text-slate-200 truncate">${entry.char.name}</span>
+            </div>
+            <span class="font-mono text-[11px] font-bold text-emerald-300 shrink-0">${formatRupees(entry.priceHalf)}</span>
+          </div>
+        `).join('');
+
+        const emptySlots = Math.max(0, rules.squadSize - t.roster.length);
+        const emptyHTML = Array.from({ length: emptySlots }).map(() => `
+          <div class="py-1.5 px-2.5 rounded-xl border border-dashed border-slate-800 text-[11px] text-slate-600 text-center">
+            Empty Slot
+          </div>
+        `).join('');
+
+        return `
+          <div class="glass-panel rounded-2xl p-4 border ${isLeader ? 'border-emerald-400 ring-2 ring-emerald-400/20' : (isMine ? color.border : 'border-slate-800')} space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${color.badge}">${t.name}</span>
+                  <span class="text-xs font-bold text-white">${t.captainName}</span>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="font-mono text-base font-extrabold text-emerald-400">${formatRupees(t.budgetHalf)}</p>
+                <p class="text-[10px] font-mono text-slate-400">${t.roster.length}/${rules.squadSize} Drafted</p>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              ${rosterHTML}
+              ${emptyHTML}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render Activity Feed
+      const feed = document.getElementById('auctionActivityFeed');
+      feed.innerHTML = (room.logs || []).slice(0, 15).map(l => `
+        <div class="flex items-center justify-between gap-2 text-slate-300 py-0.5 border-b border-slate-800/40">
+          <span>${l.text}</span>
+          <span class="font-mono text-[10px] text-slate-500 shrink-0">${l.time || ''}</span>
+        </div>
+      `).join('');
+
+      // Start synced countdown loop & AI scheduler
+      startTimerLoop();
+      if (isRoomController(room) && !auction.isPaused && auction.phase === 'BIDDING') {
+        scheduleHostAIBid(room);
+      } else {
+        clearTimeout(local.aiTimeout);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. COUNTDOWN TIMER LOOP & RESOLUTION ENGINE
+    // -------------------------------------------------------------------------
+    function stopTimerLoop() {
+      if (local.timerRAF) {
+        cancelAnimationFrame(local.timerRAF);
+        local.timerRAF = null;
+      }
+    }
+
+    function startTimerLoop() {
+      stopTimerLoop();
+      const tick = () => {
+        const room = local.roomData;
+        if (!room || room.status !== 'AUCTION') return;
+        const auction = room.auction;
+
+        if (auction.phase === 'RESULT') {
+          const remaining = auction.isPaused
+            ? auction.pausedRemainingMs
+            : Math.max(0, auction.transitionEndsAt - Date.now());
+          const nextEl = document.getElementById('lotNextCountdownText');
+          if (nextEl) nextEl.textContent = `Next lot starting in ${(remaining / 1000).toFixed(1)}s...`;
+
+          if (!auction.isPaused && remaining <= 0) {
+            if (isRoomController(room) && !local.hostResolving) {
+              hostAdvanceToNextLot();
+            }
+            return;
+          }
+          local.timerRAF = requestAnimationFrame(tick);
+          return;
+        }
+
+        const totalMs = room.rules.timerSeconds * 1000;
+        const remaining = auction.isPaused
+          ? auction.pausedRemainingMs
+          : Math.max(0, auction.timerEndsAt - Date.now());
+
+        const timerText = document.getElementById('auctionTimerText');
+        const timerBar = document.getElementById('auctionTimerBar');
+        if (timerText) {
+          timerText.textContent = `${(remaining / 1000).toFixed(1)}s`;
+          timerText.classList.toggle('text-rose-400', remaining <= 3000);
+          timerText.classList.toggle('text-cyan-300', remaining > 3000);
+        }
+        if (timerBar) {
+          timerBar.style.width = `${Math.min(100, (remaining / totalMs) * 100)}%`;
+        }
+
+        const wholeSec = Math.ceil(remaining / 1000);
+        if (!auction.isPaused && wholeSec <= 3 && wholeSec > 0 && wholeSec !== local.lastWholeSecond) {
+          local.lastWholeSecond = wholeSec;
+          playTone(880, 0.08, 'sine', 0.1);
+        }
+
+        if (!auction.isPaused && remaining <= 0) {
+          if (isRoomController(room) && !local.hostResolving) {
+            window.hostResolveAuction();
+          }
+          return;
+        }
+
+        local.timerRAF = requestAnimationFrame(tick);
+      };
+      local.timerRAF = requestAnimationFrame(tick);
+    }
+
+    window.placeHumanBid = async (steps = 1) => {
+      const room = local.roomData;
+      if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
+      const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
+      if (!myTeam) return;
+      if (myTeam.roster.length >= room.rules.squadSize) return;
+      if (room.auction.highestBidderId === myTeam.id) return;
+
+      const stepHalf = room.rules.bidStepHalf;
+      const base = room.auction.currentBidHalf > 0 ? room.auction.currentBidHalf : 0;
+      const newBidHalf = base + stepHalf * steps;
+      if (myTeam.budgetHalf < newBidHalf) {
+        showToast('Insufficient budget for that bid!', 'error');
+        return;
+      }
+
+      playTone(740, 0.1, 'triangle', 0.14);
+      const timerEndsAt = Date.now() + room.rules.timerSeconds * 1000;
+      local.lastWholeSecond = room.rules.timerSeconds;
+
+      await patchRoom(local.roomId, {
+        auction: {
+          ...room.auction,
+          currentBidHalf: newBidHalf,
+          highestBidderId: myTeam.id,
+          timerEndsAt,
+        },
+        logs: [
+          { text: `💰 ${myTeam.name} (${myTeam.captainName}) bid ${formatRupees(newBidHalf)}`, type: 'bid', time: nowTime() },
+          ...(room.logs || []),
+        ].slice(0, 40),
+      });
+    };
+
+    window.passCurrentLot = async () => {
+      const room = local.roomData;
+      if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
+      const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
+      if (!myTeam || room.auction.highestBidderId === myTeam.id) return;
+      const passed = new Set(room.auction.passedTeamIds || []);
+      passed.add(myTeam.id);
+
+      await patchRoom(local.roomId, {
+        auction: {
+          ...room.auction,
+          passedTeamIds: Array.from(passed),
+        },
+        logs: [
+          { text: `⏭️ ${myTeam.name} passed on this lot`, type: 'info', time: nowTime() },
+          ...(room.logs || []),
+        ].slice(0, 40),
+      });
+    };
+
+    function scheduleHostAIBid(room) {
+      clearTimeout(local.aiTimeout);
+      if (!isRoomController(room) || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
+
+      const delay = 1300 + Math.floor(Math.random() * 1400);
+      local.aiTimeout = setTimeout(async () => {
+        const latest = local.roomData;
+        if (!latest || latest.status !== 'AUCTION' || latest.auction.phase !== 'BIDDING' || latest.auction.isPaused) return;
+        const activeItem = latest.pool.find(p => p.serial === latest.auction.activeSerial);
+        if (!activeItem) return;
+
+        const stepHalf = latest.rules.bidStepHalf;
+        const nextBidHalf = latest.auction.currentBidHalf > 0
+          ? latest.auction.currentBidHalf + stepHalf
+          : stepHalf;
+
+        // Evaluate AI valuation based on character OVR & remaining budget
+        const charOvr = activeItem.char.ovr;
+        const maxWillingHalf = Math.max(
+          stepHalf,
+          Math.round(((charOvr - 68) / 32) * latest.rules.budgetHalf * 0.52)
+        );
+
+        const eligibleBots = latest.teams.filter(t => {
+          if (!t.isAI) return false;
+          if (t.roster.length >= latest.rules.squadSize) return false;
+          if (latest.auction.highestBidderId === t.id) return false;
+          if ((latest.auction.passedTeamIds || []).includes(t.id)) return false;
+          if (t.budgetHalf < nextBidHalf) return false;
+          return nextBidHalf <= Math.min(t.budgetHalf, maxWillingHalf);
+        });
+
+        if (!eligibleBots.length) return;
+        const bot = eligibleBots[Math.floor(Math.random() * eligibleBots.length)];
+
+        playTone(660, 0.09, 'sine', 0.1);
+        const timerEndsAt = Date.now() + latest.rules.timerSeconds * 1000;
+        local.lastWholeSecond = latest.rules.timerSeconds;
+
+        await patchRoom(local.roomId, {
+          auction: {
+            ...latest.auction,
+            currentBidHalf: nextBidHalf,
+            highestBidderId: bot.id,
+            timerEndsAt,
+          },
+          logs: [
+            { text: `🤖 ${bot.name} (${bot.captainName}) bid ${formatRupees(nextBidHalf)}`, type: 'bid', time: nowTime() },
+            ...(latest.logs || []),
+          ].slice(0, 40),
+        });
+      }, delay);
+    }
+
+    window.hostResolveAuction = async () => {
+      if (!isRoomController() || !local.roomData || local.hostResolving) return;
+      const room = local.roomData;
+      if (room.auction.activeSerial === null || room.auction.phase !== 'BIDDING') return;
+
+      local.hostResolving = true;
+      clearTimeout(local.aiTimeout);
+
+      try {
+        const activeSerial = room.auction.activeSerial;
+        const activeIdx = room.pool.findIndex(p => p.serial === activeSerial);
+        if (activeIdx === -1) return;
+
+        const item = room.pool[activeIdx];
+        const sold = room.auction.currentBidHalf > 0 && room.auction.highestBidderId !== null;
+        const winnerTeamId = sold ? room.auction.highestBidderId : null;
+        const priceHalf = sold ? room.auction.currentBidHalf : 0;
+
+        const updatedPool = room.pool.map((p, i) =>
+          i === activeIdx
+            ? { ...p, status: sold ? 'SOLD' : 'UNSOLD', soldToTeamId: winnerTeamId, soldPriceHalf: priceHalf }
+            : p
+        );
+
+        let winnerTeamName = '';
+        const updatedTeams = room.teams.map(t => {
+          if (sold && t.id === winnerTeamId) {
+            winnerTeamName = `${t.name} (${t.captainName})`;
+            return {
+              ...t,
+              budgetHalf: Math.max(0, t.budgetHalf - priceHalf),
+              roster: [...t.roster, { char: item.char, priceHalf, serial: item.serial }],
+            };
+          }
+          return t;
+        });
+
+        playTone(sold ? 880 : 320, 0.22, 'triangle', 0.14);
+
+        const logMsg = sold
+          ? `🔨 SOLD! ${item.char.name} drafted by ${winnerTeamName} for ${formatRupees(priceHalf)}`
+          : `💨 UNSOLD: ${item.char.name} received no bids.`;
+
+        await patchRoom(local.roomId, {
+          teams: updatedTeams,
+          pool: updatedPool,
+          auction: {
+            ...room.auction,
+            phase: 'RESULT',
+            transitionEndsAt: Date.now() + 2500,
+            lastResult: {
+              sold,
+              char: item.char,
+              teamName: winnerTeamName,
+              priceHalf,
+            },
+          },
+          logs: [{ text: logMsg, type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+        });
+      } finally {
+        local.hostResolving = false;
+      }
+    };
+
+    async function hostAdvanceToNextLot() {
+      if (!isRoomController() || !local.roomData || local.hostResolving) return;
+      const room = local.roomData;
+      if (room.auction.phase !== 'RESULT' || room.auction.isPaused) return;
+
+      local.hostResolving = true;
+      try {
+        const allSquadsFull = room.teams.every(t => t.roster.length >= room.rules.squadSize);
+        const nextHiddenIdx = room.pool.findIndex(p => p.status === 'HIDDEN');
+
+        if (allSquadsFull || nextHiddenIdx === -1) {
+          await patchRoom(local.roomId, {
+            status: 'VERDICT',
+            logs: [{ text: '🏁 Auction complete! Calculating Multiverse Battle Verdict...', type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+          });
+          return;
+        }
+
+        const nextItem = room.pool[nextHiddenIdx];
+        const updatedPool = room.pool.map((p, idx) =>
+          idx === nextHiddenIdx ? { ...p, status: 'ACTIVE' } : p
+        );
+
+        const timerEndsAt = Date.now() + room.rules.timerSeconds * 1000;
+        local.lastWholeSecond = room.rules.timerSeconds;
+
+        await patchRoom(local.roomId, {
+          pool: updatedPool,
+          auction: {
+            activeSerial: nextItem.serial,
+            phase: 'BIDDING',
+            currentBidHalf: 0,
+            highestBidderId: null,
+            passedTeamIds: [],
+            timerEndsAt,
+            transitionEndsAt: 0,
+            isPaused: false,
+            pausedRemainingMs: 0,
+            lastResult: null,
+          },
+          logs: [
+            { text: `🎲 Lot #${nextItem.serial} revealed: ${nextItem.char.name} (${nextItem.char.ovr} OVR)`, type: 'info', time: nowTime() },
+            ...(room.logs || []),
+          ].slice(0, 40),
+        });
+      } finally {
+        local.hostResolving = false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. HOST PAUSE / RESUME & SKIP TO END CONTROLS
+    // -------------------------------------------------------------------------
+    window.hostTogglePause = async () => {
+      if (!isHost() || !local.roomData || local.roomData.status !== 'AUCTION') return;
+      const auction = local.roomData.auction;
+      if (!auction.isPaused) {
+        const targetEnd = auction.phase === 'RESULT' ? auction.transitionEndsAt : auction.timerEndsAt;
+        const rem = Math.max(500, targetEnd - Date.now());
+        await patchRoom(local.roomId, {
+          auction: { ...auction, isPaused: true, pausedRemainingMs: rem },
+          logs: [{ text: '⏸ Host paused the auction.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
+        });
+      } else {
+        const rem = auction.pausedRemainingMs || room.rules.timerSeconds * 1000;
+        const updatedAuction = {
+          ...auction,
+          isPaused: false,
+          pausedRemainingMs: 0,
+          timerEndsAt: auction.phase === 'BIDDING' ? Date.now() + rem : auction.timerEndsAt,
+          transitionEndsAt: auction.phase === 'RESULT' ? Date.now() + rem : auction.transitionEndsAt,
+        };
+        await patchRoom(local.roomId, {
+          auction: updatedAuction,
+          logs: [{ text: '▶ Host resumed the auction.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
+        });
+      }
+    };
+
+    window.openSkipToEndModal = () => {
+      if (!isHost() || !local.roomData) return;
+      const room = local.roomData;
+      const summary = document.getElementById('skipModalSquadSummary');
+      summary.innerHTML = room.teams.map(t => `
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-slate-200">${t.name} (${t.captainName})</span>
+          <span class="font-mono ${t.roster.length >= room.rules.squadSize ? 'text-emerald-400' : 'text-amber-300'}">
+            ${t.roster.length} / ${room.rules.squadSize} Drafted
+          </span>
+        </div>
+      `).join('');
+      document.getElementById('skipToEndModal').classList.remove('hidden');
+    };
+
+    window.closeSkipToEndModal = () => {
+      document.getElementById('skipToEndModal').classList.add('hidden');
+    };
+
+    window.confirmSkipToEnd = async () => {
+      closeSkipToEndModal();
+      if (!isHost() || !local.roomData) return;
+      await patchRoom(local.roomId, {
+        status: 'VERDICT',
+        logs: [{ text: '⏭ Host ended the auction early and proceeded to Battle Verdict.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
+      });
+    };
+
+    // -------------------------------------------------------------------------
+    // 13. POST-DRAFT BATTLE VERDICT & ANALYTICS
+    // -------------------------------------------------------------------------
+    function renderVerdict(room) {
+      const scoredTeams = room.teams.map((t, idx) => {
+        const totals = { str: 0, spd: 0, iq: 0, ver: 0, dur: 0 };
+        let ovrSum = 0;
+        let spentHalf = 0;
+        for (const item of t.roster) {
+          ovrSum += item.char.ovr;
+          spentHalf += item.priceHalf;
+          totals.str += item.char.stats.str;
+          totals.spd += item.char.stats.spd;
+          totals.iq += item.char.stats.iq;
+          totals.ver += item.char.stats.ver;
+          totals.dur += item.char.stats.dur;
+        }
+        // Synergy bonus if squad has at least 2 members with high IQ + Versatility
+        const synergyBonus = t.roster.length >= 2 ? Math.round((totals.iq + totals.ver) / (t.roster.length * 14)) : 0;
+        const totalPower = ovrSum + synergyBonus;
+        return { ...t, origIdx: idx, totals, ovrSum, synergyBonus, totalPower, spentHalf };
+      }).sort((a, b) => b.totalPower - a.totalPower);
+
+      const champ = scoredTeams[0];
+      document.getElementById('verdictWinnerTitle').textContent = `${champ.name.toUpperCase()} WINS THE WAR!`;
+      document.getElementById('verdictWinnerSubtitle').textContent =
+        `Captained by ${champ.captainName} • Composite Battle Power: ${champ.totalPower} PTS (${champ.ovrSum} Base OVR + ${champ.synergyBonus} Synergy)`;
+
+      // Find Tournament MVP (highest OVR drafted) & Best Value Steal (highest OVR per rupee)
+      const allDrafted = scoredTeams.flatMap(t =>
+        t.roster.map(r => ({ ...r, teamName: t.name, captainName: t.captainName }))
+      );
+      const mvp = [...allDrafted].sort((a, b) => b.char.ovr - a.char.ovr)[0];
+      const steal = [...allDrafted].sort((a, b) => (b.char.ovr / Math.max(1, b.priceHalf)) - (a.char.ovr / Math.max(1, a.priceHalf)))[0];
+
+      const mvpCard = document.getElementById('verdictMvpCard');
+      if (mvp) {
+        mvpCard.innerHTML = `
+          ${renderCharacterAvatarHTML(mvp.char, 'w-14 h-14 !rounded-2xl', 'text-base')}
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-300">⭐ Tournament MVP</span>
+            <h4 class="font-display text-2xl text-white">${mvp.char.name} (${mvp.char.ovr} OVR)</h4>
+            <p class="text-xs text-slate-400">Drafted by <strong class="text-slate-200">${mvp.teamName}</strong> for ${formatRupees(mvp.priceHalf)}</p>
+          </div>
+        `;
+      } else {
+        mvpCard.innerHTML = `<p class="text-xs text-slate-400">No characters were drafted in this match.</p>`;
+      }
+
+      const stealCard = document.getElementById('verdictStealCard');
+      if (steal) {
+        stealCard.innerHTML = `
+          ${renderCharacterAvatarHTML(steal.char, 'w-14 h-14 !rounded-2xl', 'text-base')}
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-300">💎 Best Value Steal</span>
+            <h4 class="font-display text-2xl text-white">${steal.char.name} (${steal.char.ovr} OVR)</h4>
+            <p class="text-xs text-slate-400">Snagged by <strong class="text-slate-200">${steal.teamName}</strong> for just ${formatRupees(steal.priceHalf)}</p>
+          </div>
+        `;
+      } else {
+        stealCard.innerHTML = `<p class="text-xs text-slate-400">No value steal recorded.</p>`;
+      }
+
+      // Render Ranked Team Cards
+      document.getElementById('verdictTeamsGrid').innerHTML = scoredTeams.map((t, rankIdx) => {
+        const color = TEAM_COLORS[t.origIdx % TEAM_COLORS.length];
+        const medal = rankIdx === 0 ? '🥇 #1 CHAMPION' : (rankIdx === 1 ? '🥈 #2 RUNNER-UP' : `🏅 #${rankIdx + 1}`);
+        const rosterRows = t.roster.length
+          ? t.roster.map(r => `
+              <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-xl bg-slate-950/80 border border-slate-800/80">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${renderCharacterAvatarHTML(r.char, 'w-7 h-7', 'text-[10px]')}
+                  <span class="text-xs font-semibold text-white truncate">${r.char.name}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+                  <span class="text-amber-300">${r.char.ovr}</span>
+                  <span class="text-emerald-400">${formatRupees(r.priceHalf)}</span>
+                </div>
+              </div>
+            `).join('')
+          : `<p class="text-xs text-slate-500 italic py-2">No characters drafted.</p>`;
+
+        return `
+          <div class="glass-panel rounded-3xl p-5 border ${rankIdx === 0 ? 'border-amber-400/60' : 'border-slate-800'} space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold tracking-wider ${rankIdx === 0 ? 'text-amber-300' : 'text-slate-400'}">${medal}</span>
+              <span class="font-mono text-sm font-extrabold text-cyan-300">${t.totalPower} PTS</span>
+            </div>
+            <div>
+              <span class="px-2.5 py-0.5 rounded text-[11px] font-extrabold ${color.badge}">${t.name}</span>
+              <h4 class="text-base font-bold text-white mt-1">${t.captainName}</h4>
+              <p class="text-[11px] text-slate-400">Spent ${formatRupees(t.spentHalf)} • Left ${formatRupees(t.budgetHalf)}</p>
+            </div>
+            <div class="space-y-1.5 pt-1">${rosterRows}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Head-to-Head Category Table
+      const categories = [
+        { key: 'str', label: 'Raw Physical Strength' },
+        { key: 'spd', label: 'Combat & Movement Speed' },
+        { key: 'iq', label: 'Tactical Battle IQ' },
+        { key: 'ver', label: 'Hax & Ability Versatility' },
+        { key: 'dur', label: 'Endurance & Durability' },
+      ];
+      document.getElementById('verdictCategoryTableBody').innerHTML = categories.map(cat => {
+        const bestTeam = [...scoredTeams].sort((a, b) => b.totals[cat.key] - a.totals[cat.key])[0];
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-semibold text-slate-200">${cat.label}</td>
+            <td class="py-2.5 px-3 font-bold text-cyan-300">${bestTeam.name} (${bestTeam.captainName})</td>
+            <td class="py-2.5 px-3 font-mono font-bold text-amber-300">${bestTeam.totals[cat.key]}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const host = isHost();
+      const aiHosted = Boolean(room.isAIHost);
+      document.getElementById('hostBackLobbyBtn').classList.toggle('hidden', !host);
+      document.getElementById('aiHostPlayAgainBtn').classList.toggle('hidden', !aiHosted);
+      document.getElementById('guestVerdictWait').classList.toggle('hidden', host || aiHosted);
+    }
+
+    window.hostBackToLobby = async () => {
+      if (!isHost() || !local.roomData) return;
+      const room = local.roomData;
+      const resetTeams = room.teams.map(t => ({
+        ...t,
+        budgetHalf: room.rules.budgetHalf,
+        roster: [],
+      }));
+      await patchRoom(local.roomId, {
+        status: 'LOBBY',
+        teams: resetTeams,
+        pool: [],
+        auction: {
+          activeSerial: null,
+          phase: 'BIDDING',
+          currentBidHalf: 0,
+          highestBidderId: null,
+          passedTeamIds: [],
+          timerEndsAt: 0,
+          transitionEndsAt: 0,
+          isPaused: false,
+          pausedRemainingMs: 0,
+          lastResult: null,
+        },
+        logs: [{ text: '🔄 Host returned room to Lobby for a new match.', type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+      });
+    };
+
+    // -------------------------------------------------------------------------
+    // 14. INITIALIZE ON WINDOW LOAD
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', async () => {
+      await initBackend();
+      const savedName = localStorage.getItem('vw_player_name');
+      if (savedName) {
+        document.getElementById('playerNameInput').value = savedName;
+      }
+      // Pre-warm superhero dataset in background
+      getSuperheroDataset();
+    });
+  </script>
+</body>
+</html>
