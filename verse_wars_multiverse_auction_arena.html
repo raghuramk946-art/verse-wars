@@ -143,7 +143,7 @@
       <div class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-800">
         <div class="text-center space-y-2 mb-6">
           <span class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-            9 Universes • 216 Characters • Live Auction
+            12 Universes • 288 Characters • Live Auction
           </span>
           <h2 class="font-display text-4xl sm:text-5xl text-white">ENTER THE ARENA</h2>
           <p class="text-sm text-slate-400">Draft your ultimate squad under budget before the countdown hits zero.</p>
@@ -181,7 +181,7 @@
                 </div>
                 <h3 class="font-display text-2xl text-white">CREATE ROOM</h3>
                 <p class="text-xs text-slate-400 leading-relaxed">
-                  Generate a Room ID, pick any of the 9 universes, set budgets, squad sizes, and control the auction flow.
+                  Generate a Room ID, pick any of the 12 universes, set budgets, squad sizes, and control the auction flow.
                 </p>
               </div>
               <button onclick="handleCreateRoom()"
@@ -335,6 +335,33 @@
                   <option value="20">20 Seconds</option>
                 </select>
               </div>
+
+              <!-- Blind Bidding Lots -->
+              <div class="p-3 rounded-2xl bg-slate-900/90 border border-violet-500/30 col-span-2 sm:col-span-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <label for="ruleBlindCount" class="block text-[11px] font-bold uppercase text-violet-300">
+                      Blind Bidding Lots <span class="text-slate-400 font-normal">(1–3 Characters)</span>
+                    </label>
+                    <p class="text-[11px] text-slate-400 mt-0.5">
+                      Replaces pool slots with mystery characters—name and abilities stay hidden until sold to a team. Unsold blind lots are excluded from auto-fill.
+                    </p>
+                  </div>
+                  <select id="ruleBlindCount" onchange="hostUpdateRules()"
+                    class="sm:w-48 shrink-0 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-bold text-violet-300">
+                    <option value="0" selected>Off (0)</option>
+                    <option value="1">1 Player</option>
+                    <option value="2">2 Players</option>
+                    <option value="3">3 Players</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Pool Math Summary -->
+            <div id="poolMathSummary" class="px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
+              <span>Pool Math: 3×4 = 12 drafted slots + 0 blind reserve = 12 min pool</span>
+              <span class="font-mono text-cyan-300">Max 24 / Verse</span>
             </div>
           </div>
 
@@ -643,7 +670,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- APPLICATION SCRIPT: 9 UNIVERSES, PORTRAIT ENGINE, SYNC & AUCTION LOOP -->
+  <!-- APPLICATION SCRIPT: 12 UNIVERSES, PORTRAIT ENGINE, SYNC & AUCTION LOOP -->
   <!-- ===================================================================== -->
   <script>
     window.__FIREBASE_CONFIG__ = {
@@ -659,7 +686,7 @@
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
     import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
     // -------------------------------------------------------------------------
     // 1. MULTIPLAYER STORAGE LAYER (Firebase Firestore + Local/Broadcast Fallback)
@@ -685,8 +712,11 @@
         if (window.__FIREBASE_CONFIG__ && window.__FIREBASE_CONFIG__.apiKey) {
           const app = initializeApp(window.__FIREBASE_CONFIG__);
           const auth = getAuth(app);
-          const cred = await signInAnonymously(auth);
-          currentUser = { uid: cred.user.uid };
+          if (typeof auth.authStateReady === 'function') {
+            await auth.authStateReady();
+          }
+          const fbUser = auth.currentUser || (await signInAnonymously(auth)).user;
+          currentUser = { uid: fbUser.uid };
           db = getFirestore(app);
           useFirebase = true;
         }
@@ -726,14 +756,49 @@
       await writeRoom(roomId, merged);
     }
 
-    function subscribeToRoom(roomId) {
+    async function mutateRoom(roomId, mutatorFn) {
+      if (!roomId) return { applied: false, reason: 'no_room' };
+      if (useFirebase && db) {
+        const ref = doc(db, 'rooms', roomId);
+        let outcome = { applied: false };
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) {
+            outcome = { applied: false, reason: 'not_found' };
+            return;
+          }
+          const current = snap.data();
+          const result = mutatorFn(current);
+          if (!result || !result.patch) {
+            outcome = { applied: false, reason: result?.reason || 'rejected' };
+            return;
+          }
+          tx.update(ref, result.patch);
+          outcome = { applied: true, data: result.meta };
+        });
+        return outcome;
+      }
+      const existing = await readRoom(roomId);
+      if (!existing) return { applied: false, reason: 'not_found' };
+      const result = mutatorFn(existing);
+      if (!result || !result.patch) {
+        return { applied: false, reason: result?.reason || 'rejected' };
+      }
+      const merged = { ...existing, ...result.patch };
+      await writeRoom(roomId, merged);
+      return { applied: true, data: result.meta };
+    }
+
+    function subscribeToRoom(roomId, initialRoom = null) {
       if (roomUnsubscribe) {
         roomUnsubscribe();
         roomUnsubscribe = null;
       }
       local.roomId = roomId;
+      sessionStorage.setItem('vw_active_room', roomId);
 
       if (useFirebase && db) {
+        if (initialRoom) handleRoomSnapshot(initialRoom);
         roomUnsubscribe = onSnapshot(doc(db, 'rooms', roomId), (snap) => {
           if (snap.exists()) handleRoomSnapshot(snap.data());
         });
@@ -754,14 +819,18 @@
           window.removeEventListener('storage', onStorage);
           if (broadcastChannel) broadcastChannel.removeEventListener('message', onMsg);
         };
-        readRoom(roomId).then((data) => {
-          if (data) handleRoomSnapshot(data);
-        });
+        if (initialRoom) {
+          handleRoomSnapshot(initialRoom);
+        } else {
+          readRoom(roomId).then((data) => {
+            if (data) handleRoomSnapshot(data);
+          });
+        }
       }
     }
 
     // -------------------------------------------------------------------------
-    // 2. COMPLETE 9 UNIVERSES DATASET (24 CHARACTERS EACH = 216 CHARACTERS)
+    // 2. COMPLETE 12 UNIVERSES DATASET (24 CHARACTERS EACH = 288 CHARACTERS)
     // -------------------------------------------------------------------------
     function makeChar(id, name, role, str, spd, iq, ver, dur) {
       const ovr = Math.round((str + spd + iq + ver + dur) / 5);
@@ -1066,14 +1135,128 @@
           makeChar('jjk_24', 'Mahoraga', 'Eight-Handled Divergent', 98, 94, 76, 97, 99),
         ],
       },
+      {
+        id: 'demonslayer',
+        name: 'Demon Slayer',
+        tagline: 'Hashira, Slayers & Upper Moons',
+        accent: '#f43f5e',
+        glow: 'rgba(244, 63, 94, 0.16)',
+        characters: [
+          makeChar('ds_1', 'Tanjiro Kamado', 'Sun Breathing Heir', 91, 93, 89, 92, 93),
+          makeChar('ds_2', 'Nezuko Kamado', 'Blood Demon Art', 92, 91, 74, 89, 95),
+          makeChar('ds_3', 'Zenitsu Agatsuma', 'Thunderclap Flash', 84, 98, 76, 80, 82),
+          makeChar('ds_4', 'Inosuke Hashibira', 'Beast Breathing', 90, 91, 74, 83, 91),
+          makeChar('ds_5', 'Giyu Tomioka', 'Water Hashira', 91, 93, 90, 91, 90),
+          makeChar('ds_6', 'Kyojuro Rengoku', 'Flame Hashira', 94, 93, 88, 88, 92),
+          makeChar('ds_7', 'Shinobu Kocho', 'Insect Hashira', 72, 96, 97, 94, 76),
+          makeChar('ds_8', 'Tengen Uzui', 'Sound Hashira', 92, 96, 89, 91, 91),
+          makeChar('ds_9', 'Muichiro Tokito', 'Mist Hashira', 88, 95, 90, 91, 87),
+          makeChar('ds_10', 'Mitsuri Kanroji', 'Love Hashira', 95, 92, 80, 89, 89),
+          makeChar('ds_11', 'Obanai Iguro', 'Serpent Hashira', 87, 94, 91, 90, 87),
+          makeChar('ds_12', 'Sanemi Shinazugawa', 'Wind Hashira', 94, 95, 87, 89, 94),
+          makeChar('ds_13', 'Gyomei Himejima', 'Stone Hashira', 98, 92, 91, 92, 96),
+          makeChar('ds_14', 'Kanao Tsuyuri', 'Flower Breathing', 84, 93, 88, 86, 83),
+          makeChar('ds_15', 'Genya Shinazugawa', 'Demon Eater', 89, 85, 79, 88, 92),
+          makeChar('ds_16', 'Yoriichi Tsugikuni', 'First Sun Swordsman', 99, 100, 95, 96, 96),
+          makeChar('ds_17', 'Muzan Kibutsuji', 'Demon King', 98, 97, 96, 99, 100),
+          makeChar('ds_18', 'Kokushibo', 'Upper Moon One', 97, 97, 94, 95, 98),
+          makeChar('ds_19', 'Doma', 'Upper Moon Two', 93, 94, 92, 96, 96),
+          makeChar('ds_20', 'Akaza', 'Upper Moon Three', 96, 95, 88, 89, 97),
+          makeChar('ds_21', 'Gyutaro', 'Upper Moon Six', 90, 93, 85, 90, 92),
+          makeChar('ds_22', 'Daki', 'Obi Slash Demon', 84, 89, 80, 89, 88),
+          makeChar('ds_23', 'Rui', 'Lower Moon Five', 79, 84, 83, 88, 84),
+          makeChar('ds_24', 'Enmu', 'Dream Lower One', 75, 80, 88, 93, 84),
+        ],
+      },
+      {
+        id: 'dragonball',
+        name: 'Dragon Ball',
+        tagline: 'Saiyans, Gods & Z-Fighters',
+        accent: '#f59e0b',
+        glow: 'rgba(245, 158, 11, 0.16)',
+        characters: [
+          makeChar('db_1', 'Son Goku', 'Ultra Instinct', 99, 99, 86, 97, 98),
+          makeChar('db_2', 'Vegeta', 'Ultra Ego Prince', 98, 98, 92, 95, 97),
+          makeChar('db_3', 'Son Gohan', 'Beast Awakening', 97, 95, 94, 92, 94),
+          makeChar('db_4', 'Future Trunks', 'Sword of Hope', 92, 93, 90, 90, 90),
+          makeChar('db_5', 'Piccolo', 'Orange Namekian', 93, 90, 96, 95, 94),
+          makeChar('db_6', 'Broly', 'Legendary Super Saiyan', 100, 94, 68, 84, 99),
+          makeChar('db_7', 'Beerus', 'God of Destruction', 99, 99, 90, 98, 98),
+          makeChar('db_8', 'Whis', 'Attendant Angel', 96, 100, 99, 100, 98),
+          makeChar('db_9', 'Jiren', 'Pride Trooper Titan', 99, 97, 88, 88, 98),
+          makeChar('db_10', 'Frieza', 'Black Emperor', 97, 96, 95, 93, 97),
+          makeChar('db_11', 'Cell', 'Bio-Android Perfect', 92, 91, 95, 96, 95),
+          makeChar('db_12', 'Majin Buu', 'Chaos Regenerator', 93, 89, 76, 97, 99),
+          makeChar('db_13', 'Goku Black', 'Divine Rose', 94, 95, 91, 94, 92),
+          makeChar('db_14', 'Hit', 'Time-Skip Assassin', 91, 98, 95, 96, 90),
+          makeChar('db_15', 'Android 17', 'Infinite Barrier', 91, 92, 91, 93, 96),
+          makeChar('db_16', 'Android 18', 'Infinite Energy', 88, 90, 88, 87, 92),
+          makeChar('db_17', 'Krillin', 'Destructo Disc', 78, 84, 91, 88, 79),
+          makeChar('db_18', 'Master Roshi', 'Turtle Hermit', 76, 82, 96, 93, 80),
+          makeChar('db_19', 'Tien Shinhan', 'Tri-Beam Master', 82, 85, 89, 88, 82),
+          makeChar('db_20', 'Bardock', 'Saiyan Rebel', 86, 87, 84, 80, 86),
+          makeChar('db_21', 'Zamasu', 'Immortal Kai', 87, 89, 92, 95, 99),
+          makeChar('db_22', 'Toppo', 'Destroyer Candidate', 95, 91, 86, 91, 94),
+          makeChar('db_23', 'Caulifla', 'Universe 6 Saiyan', 89, 91, 80, 84, 87),
+          makeChar('db_24', 'Yamcha', 'Wolf Fang Fist', 75, 82, 80, 78, 76),
+        ],
+      },
+      {
+        id: 'onepunchman',
+        name: 'One Punch Man',
+        tagline: 'S-Class Heroes & Monster Association',
+        accent: '#ef4444',
+        glow: 'rgba(239, 68, 68, 0.16)',
+        characters: [
+          makeChar('opm_1', 'Saitama', 'One-Punch Limitless', 100, 100, 75, 85, 100),
+          makeChar('opm_2', 'Genos', 'Demon Cyborg', 90, 93, 88, 93, 84),
+          makeChar('opm_3', 'Tatsumaki', 'Tornado of Terror', 78, 92, 92, 99, 90),
+          makeChar('opm_4', 'Garou', 'Monster Hero Hunter', 97, 98, 93, 94, 97),
+          makeChar('opm_5', 'Bang', 'Silver Fang', 93, 94, 94, 88, 90),
+          makeChar('opm_6', 'Atomic Samurai', 'Atomic Slash', 90, 96, 86, 84, 86),
+          makeChar('opm_7', 'Flashy Flash', 'Light Speed Ninja', 87, 100, 89, 87, 86),
+          makeChar('opm_8', 'Metal Bat', 'Fighting Spirit', 94, 87, 74, 78, 95),
+          makeChar('opm_9', 'Watchdog Man', 'Q-City Guardian', 92, 94, 82, 82, 92),
+          makeChar('opm_10', 'Child Emperor', 'Tactical Prodigy', 74, 80, 100, 96, 78),
+          makeChar('opm_11', 'Superalloy Darkshine', 'Impenetrable Muscle', 96, 85, 78, 76, 98),
+          makeChar('opm_12', 'Drive Knight', 'Tactical Transformation', 88, 90, 95, 96, 89),
+          makeChar('opm_13', 'Metal Knight', 'Arsenal Genius', 86, 82, 98, 95, 88),
+          makeChar('opm_14', 'Zombieman', 'Immortal Detective', 80, 82, 91, 86, 99),
+          makeChar('opm_15', 'King', 'King Engine Bluff', 60, 62, 94, 88, 65),
+          makeChar('opm_16', 'Fubuki', 'Hellish Blizzard', 72, 82, 89, 90, 77),
+          makeChar('opm_17', 'Sweet Mask', 'A-Class Gatekeeper', 90, 91, 87, 86, 92),
+          makeChar('opm_18', 'Speed-o’-Sound Sonic', 'Ninja Rival', 81, 97, 85, 84, 80),
+          makeChar('opm_19', 'Mumen Rider', 'Justice Crash', 68, 74, 84, 72, 86),
+          makeChar('opm_20', 'Lord Boros', 'Dominator of Universe', 98, 98, 86, 93, 98),
+          makeChar('opm_21', 'Orochi', 'Monster King', 97, 92, 86, 95, 96),
+          makeChar('opm_22', 'Carnage Kabuto', 'House of Evolution', 94, 91, 76, 80, 93),
+          makeChar('opm_23', 'Deep Sea King', 'Seafolk Ruler', 90, 89, 78, 82, 90),
+          makeChar('opm_24', 'Suiryu', 'Void Fist Champion', 91, 92, 84, 81, 88),
+        ],
+      },
     ];
 
     // -------------------------------------------------------------------------
     // 3. ZERO-MISMATCH SOLO CHARACTER PORTRAIT ENGINE
     // -------------------------------------------------------------------------
-    const portraitCache = {}; // { [charId]: imageUrl | null }
+    const PORTRAIT_CACHE_KEY = 'vw_portrait_cache_v3';
+    const portraitCache = (() => {
+      try {
+        const raw = localStorage.getItem(PORTRAIT_CACHE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        return {};
+      }
+    })();
     const universePreloaded = {};
+    const universePreloadPromises = {};
     let superheroDatasetPromise = null;
+
+    function persistPortraitCache() {
+      try {
+        localStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify(portraitCache));
+      } catch (_) {}
+    }
 
     function normKey(str) {
       return (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1116,93 +1299,143 @@
       'Marie Moreau': 'Marie_Moreau',
     };
 
-    // AniList Media IDs per anime universe to prevent cross-series collisions
+    // AniList Media IDs & page budgets per anime universe (batched into 1 GraphQL call per verse)
     const ANILIST_MEDIA_IDS = {
-      naruto: [1735, 20],
-      bleach: [269, 116674],
-      onepiece: [21],
-      blackclover: [97940],
-      jjk: [113415, 145064, 131573],
+      naruto: [{ id: 1735, pages: 3 }],
+      bleach: [{ id: 269, pages: 4 }, { id: 116674, pages: 2 }],
+      onepiece: [{ id: 21, pages: 4 }],
+      blackclover: [{ id: 97940, pages: 3 }],
+      jjk: [{ id: 113415, pages: 2 }, { id: 145064, pages: 2 }, { id: 172463, pages: 1 }],
+      demonslayer: [{ id: 101922, pages: 2 }, { id: 112151, pages: 1 }, { id: 142329, pages: 1 }, { id: 145139, pages: 1 }],
+      dragonball: [{ id: 813, pages: 2 }, { id: 21175, pages: 2 }, { id: 101302, pages: 2 }],
+      onepunchman: [{ id: 21087, pages: 2 }, { id: 97668, pages: 2 }],
     };
 
     // Explicit AniList alias lookup for full names / titles
     const ANILIST_ALIASES = {
       'Pain': ['nagato', 'pain'],
-      'Might Guy': ['mightguy', 'maitogai'],
-      'Genryusai Yamamoto': ['genryuusaishigekuniyamamoto', 'yamamoto'],
-      'Neliel Tu Odelschwanck': ['nellieltuodelschwanck', 'neliel'],
-      'Monkey D. Luffy': ['monkeydluffy', 'luffy'],
-      'Portgas D. Ace': ['portgasdace', 'ace'],
-      'Gol D. Roger': ['goldroger', 'roger'],
+      'Might Guy': ['guymight', 'mightguy', 'maitogai'],
+      'Obito Uchiha': ['tobi', 'obitouchiha'],
+      'Neji Hyuga': ['nejihyuuga', 'nejihyuga'],
+      'Hinata Hyuga': ['hinatahyuuga', 'hinatahyuga'],
+      'Sosuke Aizen': ['sousukeaizen', 'sosukeaizen'],
+      'Genryusai Yamamoto': ['genryuusaiyamamoto', 'genryuusaishigekuniyamamoto', 'yamamoto'],
+      'Toshiro Hitsugaya': ['toushirouhitsugaya', 'toshirohitsugaya'],
+      'Yoruichi Shihoin': ['yoruichishihouin', 'yoruichishihoin'],
+      'Shunsui Kyoraku': ['jirousakuranosukeshunsuikyouraku', 'shunsuikyouraku', 'shunsuikyoraku'],
+      'Uryu Ishida': ['uryuuishida', 'uryuishida'],
+      'Unohana Retsu': ['retsuunohana', 'unohanaretsu'],
+      'Ichibe Hyosube': ['ichibehyousube', 'ichibehyosube'],
+      'Tosen Kaname': ['kanametousen', 'tosenkaname'],
+      'Neliel Tu Odelschwanck': ['nellieltuoderschvank', 'neltu', 'neliel'],
+      'Monkey D. Luffy': ['luffymonkey', 'monkeydluffy', 'luffy'],
+      'Roronoa Zoro': ['zorororonoa', 'roronoazoro', 'zolo'],
+      'Kaido': ['kaidou', 'kaido'],
+      'Portgas D. Ace': ['aceportgas', 'portgasdace', 'ace'],
+      'Gol D. Roger': ['rogergold', 'goldroger', 'roger'],
+      'Trafalgar Law': ['lawtrafalgar', 'trafalgarlaw'],
+      'Eustass Kid': ['kideustass', 'eustasskid'],
+      'Boa Hancock': ['hancockboa', 'boahancock'],
+      'Nico Robin': ['robinnico', 'nicorobin'],
+      'Donquixote Doflamingo': ['doflamingodonquixote', 'donquixotedoflamingo'],
+      'Charlotte Katakuri': ['katakuricharlotte', 'charlottekatakuri'],
       'Akainu': ['sakazuki', 'akainu'],
       'Aokiji': ['kuzan', 'aokiji'],
       'Kizaru': ['borsalino', 'kizaru'],
-      'Blackbeard': ['marshalldteach', 'blackbeard'],
-      'Big Mom': ['charlottelinlin', 'bigmom'],
+      'Blackbeard': ['teachmarshall', 'marshalldteach', 'blackbeard'],
+      'Big Mom': ['linlincharlotte', 'charlottelinlin', 'bigmom'],
       'Yuno Grinberryall': ['yuno', 'yunogrinberryall'],
       'Patolli': ['patolli', 'patri'],
       'Lumiere Silvamillion': ['lumieresilvamillionclover', 'lumiere'],
-      'Mahoraga': ['mahoraga', 'makora'],
+      'Yuji Itadori': ['yuujiitadori', 'yujiitadori'],
+      'Suguru Geto': ['sugurugetou', 'sugurugeto'],
+      'Mahoraga': ['yatsukanotsurugiikaishinshoumakora', 'eighthandledsworddivergentsiladivinegeneralmahoraga', 'mahoraga', 'makora'],
+      'Tanjiro Kamado': ['tanjiroukamado', 'tanjiro'],
+      'Giyu Tomioka': ['giyuutomioka', 'giyutomioka'],
+      'Kyojuro Rengoku': ['kyoujurourengoku', 'kyojurorengoku'],
+      'Shinobu Kocho': ['shinobukochou', 'shinobukocho'],
+      'Muichiro Tokito': ['muichiroutokitou', 'muichirotokito'],
+      'Gyomei Himejima': ['gyoumeihimejima', 'gyomeihimejima'],
+      'Doma': ['douma', 'doma'],
+      'Gyutaro': ['gyuutarou', 'gyutaro'],
+      'Son Goku': ['gokuuson', 'gokuson', 'songoku'],
+      'Son Gohan': ['gohanson', 'songohan'],
+      'Future Trunks': ['futuretrunks', 'trunks'],
+      'Frieza': ['freeza', 'frieza'],
+      'Majin Buu': ['majinboo', 'majinbuu'],
+      'Android 17': ['jinzouningen17gou', 'android17'],
+      'Android 18': ['jinzouningen18gou', 'android18'],
+      'Krillin': ['kuririn', 'krillin'],
+      'Master Roshi': ['mutenroushi', 'masterroshi'],
+      'Tien Shinhan': ['tenshinhan', 'tienshinhan', 'tien'],
+      'Atomic Samurai': ['kamikaze', 'atomicsamurai'],
+      'Flashy Flash': ['senkounoflash', 'flashyflash'],
+      'Metal Bat': ['bad', 'metalbat'],
+      'Watchdog Man': ['bankenman', 'watchdogman'],
+      'Child Emperor': ['isamu', 'childemperor'],
+      'Superalloy Darkshine': ['chougoukinkurobikari', 'superalloydarkshine'],
+      'Drive Knight': ['kudoukishi', 'driveknight'],
+      'Metal Knight': ['bofoi', 'metalknight'],
+      'Sweet Mask': ['ikemenkamenamaimask', 'handsomelymaskedsweetmask', 'sweetmask'],
+      'Speed-o’-Sound Sonic': ['onsokunosonic', 'speedosoundsonic'],
+      'Mumen Rider': ['satoru', 'mumenrider'],
+      'Lord Boros': ['borossama', 'lordboros'],
+      'Carnage Kabuto': ['asurakabuto', 'carnagekabuto'],
+      'Deep Sea King': ['shinkaiou', 'deepseaking'],
     };
 
     async function fetchAniListUniversePortraits(universe) {
-      const mediaIds = ANILIST_MEDIA_IDS[universe.id];
-      if (!mediaIds) return;
+      const specs = ANILIST_MEDIA_IDS[universe.id];
+      if (!specs) return;
+
+      const fields = [];
+      specs.forEach((spec, mi) => {
+        for (let p = 1; p <= spec.pages; p++) {
+          fields.push(
+            `m${mi}_p${p}: Media(id: ${spec.id}, type: ANIME) { characters(page: ${p}, perPage: 25, sort: [ROLE, FAVOURITES_DESC]) { nodes { name { full alternative } image { large medium } } } }`
+          );
+        }
+      });
+      const batchedQuery = `query {\n${fields.join('\n')}\n}`;
+
+      let data = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ query: batchedQuery }),
+          });
+          if (res.status === 429) {
+            const retrySec = parseInt(res.headers.get('Retry-After') || '2', 10);
+            const waitMs = Math.min(8000, Math.max(1500, (Number.isFinite(retrySec) ? retrySec : 2) * 1000));
+            const statusEl = document.getElementById('portraitCacheStatus');
+            if (statusEl) statusEl.textContent = `Rate-limited — retrying ${universe.name} portraits...`;
+            await new Promise(r => setTimeout(r, waitMs));
+            continue;
+          }
+          if (!res.ok) break;
+          const json = await res.json();
+          data = json?.data || null;
+          break;
+        } catch (_) {
+          await new Promise(r => setTimeout(r, 800));
+        }
+      }
+
+      if (!data) return;
 
       const charMap = new Map(); // normalizedName -> imageUrl
-      const query = `
-        query ($ids: [Int], $page: Int) {
-          Page(page: $page, perPage: 10) {
-            media(id_in: $ids, type: ANIME) {
-              characters(page: 1, perPage: 50, sort: [ROLE, FAVOURITES_DESC]) {
-                nodes {
-                  name { full native alternative }
-                  image { large medium }
-                }
-              }
-            }
-          }
-        }
-      `;
-
-      // Paginate character connections across pages 1..3 for complete coverage
-      const charPageQuery = `
-        query ($id: Int, $charPage: Int) {
-          Media(id: $id, type: ANIME) {
-            characters(page: $charPage, perPage: 50, sort: [ROLE, FAVOURITES_DESC]) {
-              nodes {
-                name { full alternative }
-                image { large medium }
-              }
-            }
-          }
-        }
-      `;
-
-      for (const mediaId of mediaIds) {
-        for (let p = 1; p <= 3; p++) {
-          try {
-            const res = await fetch('https://graphql.anilist.co', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-              body: JSON.stringify({ query: charPageQuery, variables: { id: mediaId, charPage: p } }),
-            });
-            if (!res.ok) break;
-            const json = await res.json();
-            const nodes = json?.data?.Media?.characters?.nodes || [];
-            if (!nodes.length) break;
-            for (const node of nodes) {
-              const img = node?.image?.large || node?.image?.medium;
-              if (!img || img.includes('default.jpg')) continue;
-              const full = normKey(node?.name?.full);
-              if (full && !charMap.has(full)) charMap.set(full, img);
-              for (const alt of node?.name?.alternative || []) {
-                const ak = normKey(alt);
-                if (ak && !charMap.has(ak)) charMap.set(ak, img);
-              }
-            }
-          } catch (_) {
-            break;
+      for (const block of Object.values(data)) {
+        const nodes = block?.characters?.nodes || [];
+        for (const node of nodes) {
+          const img = node?.image?.large || node?.image?.medium;
+          if (!img || img.includes('default.jpg')) continue;
+          const full = normKey(node?.name?.full);
+          if (full && !charMap.has(full)) charMap.set(full, img);
+          for (const alt of node?.name?.alternative || []) {
+            const ak = normKey(alt);
+            if (ak && !charMap.has(ak)) charMap.set(ak, img);
           }
         }
       }
@@ -1219,13 +1452,13 @@
         if (!found) {
           const target = normKey(ch.name);
           for (const [k, url] of charMap.entries()) {
-            if (k.includes(target) || target.includes(k)) {
+            if (k.length >= 4 && target.length >= 4 && (k.includes(target) || target.includes(k))) {
               found = url;
               break;
             }
           }
         }
-        portraitCache[ch.id] = found || null;
+        if (found) portraitCache[ch.id] = found;
       }
     }
 
@@ -1329,24 +1562,48 @@
     }
 
     async function preloadUniversePortraits(universeId) {
-      if (universePreloaded[universeId]) return;
-      universePreloaded[universeId] = true;
       const universe = UNIVERSES.find(u => u.id === universeId);
       if (!universe) return;
 
       const statusEl = document.getElementById('portraitCacheStatus');
-      if (statusEl) statusEl.textContent = `Fetching ${universe.name} portraits...`;
+      const countLoaded = () => universe.characters.filter(c => Boolean(portraitCache[c.id])).length;
 
-      if (ANILIST_MEDIA_IDS[universeId]) {
-        await fetchAniListUniversePortraits(universe);
-      } else if (universeId === 'theboys') {
-        await fetchTheBoysPortraits(universe);
-      } else {
-        await fetchComicUniversePortraits(universe);
+      // Serve immediately from localStorage-backed cache if all characters are already cached
+      if (universePreloaded[universeId] || countLoaded() === universe.characters.length) {
+        universePreloaded[universeId] = true;
+        if (statusEl) statusEl.textContent = `${countLoaded()}/${universe.characters.length} solo portraits ready`;
+        return;
       }
 
+      if (universePreloadPromises[universeId]) {
+        await universePreloadPromises[universeId];
+        return;
+      }
+
+      if (statusEl) statusEl.textContent = `Fetching ${universe.name} portraits...`;
+
+      universePreloadPromises[universeId] = (async () => {
+        if (ANILIST_MEDIA_IDS[universeId]) {
+          await fetchAniListUniversePortraits(universe);
+        } else if (universeId === 'theboys') {
+          await fetchTheBoysPortraits(universe);
+        } else {
+          await fetchComicUniversePortraits(universe);
+        }
+      })();
+
+      try {
+        await universePreloadPromises[universeId];
+      } finally {
+        delete universePreloadPromises[universeId];
+      }
+
+      const loadedCount = countLoaded();
+      if (loadedCount > 0) {
+        universePreloaded[universeId] = true;
+        persistPortraitCache();
+      }
       if (statusEl) {
-        const loadedCount = universe.characters.filter(c => Boolean(portraitCache[c.id])).length;
         statusEl.textContent = `${loadedCount}/${universe.characters.length} solo portraits ready`;
       }
       if (local.roomData && local.roomData.status === 'AUCTION') {
@@ -1417,6 +1674,7 @@
         budgetHalf: 40, // ₹20.0
         bidStepHalf: 1, // ₹0.5
         timerSeconds: 10,
+        blindCount: 0,
       };
     }
 
@@ -1433,6 +1691,7 @@
       lastRevealedSerial: null,
       lastWholeSecond: 10,
       hostResolving: false,
+      bidInFlight: false,
     };
 
     const TEAM_COLORS = [
@@ -1524,20 +1783,26 @@
     // -------------------------------------------------------------------------
     // 6. WELCOME SCREEN & ROOM CREATION / JOIN HANDLERS
     // -------------------------------------------------------------------------
+    function setActivePlayerName(name) {
+      local.playerName = name;
+      document.getElementById('playerNameInput').value = name;
+      document.getElementById('headerPlayerName').textContent = name;
+      document.getElementById('headerPlayerBadge').classList.remove('hidden');
+      document.getElementById('headerPlayerBadge').classList.add('flex');
+      document.getElementById('welcomeActiveName').textContent = name;
+      document.getElementById('captainNameStep').classList.add('hidden');
+      document.getElementById('roomActionCards').classList.remove('hidden');
+    }
+
     window.confirmPlayerName = () => {
       const raw = (document.getElementById('playerNameInput').value || '').trim();
       if (!raw) {
         showToast('Please enter your Captain Name first!', 'error');
         return;
       }
-      local.playerName = raw;
       localStorage.setItem('vw_player_name', raw);
-      document.getElementById('headerPlayerName').textContent = raw;
-      document.getElementById('headerPlayerBadge').classList.remove('hidden');
-      document.getElementById('headerPlayerBadge').classList.add('flex');
-      document.getElementById('welcomeActiveName').textContent = raw;
-      document.getElementById('captainNameStep').classList.add('hidden');
-      document.getElementById('roomActionCards').classList.remove('hidden');
+      sessionStorage.setItem('vw_player_name', raw);
+      setActivePlayerName(raw);
       playTone(520, 0.1, 'triangle', 0.1);
     };
 
@@ -1593,6 +1858,7 @@
 
     window.handleCreateRoom = () => {
       if (!local.playerName) return confirmPlayerName();
+      sessionStorage.removeItem('vw_active_room');
       local.roomId = null;
       local.roomData = null;
       local.draftRules = defaultDraftRules();
@@ -1708,6 +1974,7 @@
         roomUnsubscribe();
         roomUnsubscribe = null;
       }
+      sessionStorage.removeItem('vw_active_room');
       local.roomId = null;
       local.roomData = null;
       local.lastRevealedSerial = null;
@@ -1757,6 +2024,50 @@
     // -------------------------------------------------------------------------
     // 8. LOBBY RENDERING & HOST RULE UPDATES
     // -------------------------------------------------------------------------
+    function getVerseMaxPool(universeId) {
+      const univ = UNIVERSES.find(u => u.id === universeId) || UNIVERSES[0];
+      return univ.characters.length;
+    }
+
+    function normalizePoolRules(rawRules, prevRules = null) {
+      const verseMax = getVerseMaxPool(rawRules.universeId);
+      const teamCount = Math.min(6, Math.max(2, Number(rawRules.teamCount) || 3));
+      const maxSquadSize = Math.min(6, Math.max(3, Math.floor(verseMax / teamCount)));
+      const rawSquad = Number(rawRules.squadSize) || 4;
+      const squadSize = Math.min(maxSquadSize, Math.max(3, rawSquad));
+      const requiredSlots = teamCount * squadSize;
+      const maxBlind = Math.min(3, Math.max(0, verseMax - requiredSlots));
+      const rawBlind = Number(rawRules.blindCount) || 0;
+      const blindCount = Math.min(maxBlind, Math.max(0, rawBlind));
+      const minPool = Math.min(verseMax, requiredSlots + blindCount);
+
+      let poolSize = Number(rawRules.poolSize);
+      if (!Number.isFinite(poolSize) || (prevRules && teamCount !== prevRules.teamCount)) {
+        poolSize = Math.min(verseMax, Math.max(minPool, teamCount * 6));
+      } else {
+        poolSize = Math.min(verseMax, Math.max(minPool, poolSize));
+      }
+
+      return {
+        normalized: {
+          ...rawRules,
+          teamCount,
+          squadSize,
+          poolSize,
+          blindCount,
+        },
+        constraints: {
+          verseMax,
+          maxSquadSize,
+          requiredSlots,
+          maxBlind,
+          minPool,
+          squadClamped: rawSquad > maxSquadSize,
+          blindClamped: rawBlind > maxBlind,
+        },
+      };
+    }
+
     function renderUniverseAndRules(rules, editable) {
       const univ = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
       document.getElementById('ambientBackdrop').style.background =
@@ -1774,12 +2085,14 @@
             } ${!editable ? 'cursor-default' : 'cursor-pointer'}">
             <div class="flex items-center justify-between gap-1">
               <span class="font-display text-xl text-white">${u.name}</span>
-              <span class="w-2.5 h-2.5 rounded-full" style="background:${u.accent}"></span>
             </div>
             <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.tagline}</p>
           </button>
         `;
       }).join('');
+
+      const { normalized, constraints } = normalizePoolRules(rules);
+      const { verseMax, maxSquadSize, requiredSlots, maxBlind, minPool } = constraints;
 
       const teamSel = document.getElementById('ruleTeamCount');
       const squadSel = document.getElementById('ruleSquadSize');
@@ -1787,18 +2100,56 @@
       const budgetSel = document.getElementById('ruleBudget');
       const stepSel = document.getElementById('ruleBidStep');
       const timerSel = document.getElementById('ruleTimer');
+      const blindSel = document.getElementById('ruleBlindCount');
 
-      teamSel.value = String(rules.teamCount);
-      squadSel.value = String(rules.squadSize);
-      poolInp.min = String(rules.teamCount * rules.squadSize);
-      poolInp.max = '24';
-      poolInp.value = String(rules.poolSize);
-      budgetSel.value = String(rules.budgetHalf);
-      stepSel.value = String(rules.bidStepHalf);
-      timerSel.value = String(rules.timerSeconds);
+      Array.from(squadSel.options).forEach(opt => {
+        const val = parseInt(opt.value, 10);
+        const invalid = val > maxSquadSize;
+        opt.disabled = invalid;
+        opt.textContent = invalid
+          ? `${val} Characters (>${verseMax} total)`
+          : `${val} Characters`;
+      });
 
-      document.getElementById('poolDefaultHint').textContent = `(Default ${rules.teamCount * 6})`;
-      [teamSel, squadSel, poolInp, budgetSel, stepSel, timerSel].forEach(el => {
+      Array.from(blindSel.options).forEach(opt => {
+        const val = parseInt(opt.value, 10);
+        const invalid = val > maxBlind;
+        opt.disabled = invalid;
+        if (val === 0) {
+          opt.textContent = 'Off (0)';
+        } else {
+          const base = `${val} Player${val > 1 ? 's' : ''}`;
+          opt.textContent = invalid ? `${base} (Needs ${requiredSlots + val}/${verseMax})` : base;
+        }
+      });
+
+      teamSel.value = String(normalized.teamCount);
+      squadSel.value = String(normalized.squadSize);
+      poolInp.min = String(minPool);
+      poolInp.max = String(verseMax);
+      poolInp.value = String(normalized.poolSize);
+      budgetSel.value = String(normalized.budgetHalf);
+      stepSel.value = String(normalized.bidStepHalf);
+      timerSel.value = String(normalized.timerSeconds);
+      blindSel.value = String(normalized.blindCount);
+
+      document.getElementById('poolDefaultHint').textContent = `(Min ${minPool} • Max ${verseMax})`;
+      const summaryEl = document.getElementById('poolMathSummary');
+      if (summaryEl) {
+        const capNote = maxSquadSize < 6 || maxBlind < 3
+          ? ` • Capped for ${verseMax}-char verse`
+          : '';
+        summaryEl.innerHTML = `
+          <span>
+            <strong class="text-white">${normalized.teamCount}×${normalized.squadSize} = ${requiredSlots}</strong> squad slots
+            ${normalized.blindCount ? `+ <strong class="text-violet-300">${normalized.blindCount}</strong> blind reserve` : ''}
+            = <strong class="text-cyan-300">${minPool}</strong> min pool${capNote}
+          </span>
+          <span class="font-mono text-cyan-300">${normalized.poolSize} / ${verseMax} Verse Chars</span>
+        `;
+      }
+
+      [teamSel, squadSel, poolInp, budgetSel, stepSel, timerSel, blindSel].forEach(el => {
         el.disabled = !editable;
       });
       document.getElementById('rulesLockBadge').textContent = editable ? 'Editable by You (Host)' : 'Locked by Host';
@@ -1916,21 +2267,42 @@
 
     window.hostUpdateRules = async () => {
       const prev = local.roomId && local.roomData ? local.roomData.rules : local.draftRules;
-      const teamCount = parseInt(document.getElementById('ruleTeamCount').value, 10) || 3;
-      const squadSize = parseInt(document.getElementById('ruleSquadSize').value, 10) || 4;
-      const minPool = teamCount * squadSize;
-      let poolSize = parseInt(document.getElementById('rulePoolSize').value, 10) || teamCount * 6;
-      if (teamCount !== prev.teamCount) {
-        poolSize = Math.min(24, Math.max(minPool, teamCount * 6));
-      } else {
-        poolSize = Math.min(24, Math.max(minPool, poolSize));
-      }
+      const rawTeamCount = parseInt(document.getElementById('ruleTeamCount').value, 10) || 3;
+      const rawSquadSize = parseInt(document.getElementById('ruleSquadSize').value, 10) || 4;
+      const rawPoolSize = parseInt(document.getElementById('rulePoolSize').value, 10);
       const budgetHalf = parseInt(document.getElementById('ruleBudget').value, 10) || 40;
       const bidStepHalf = parseInt(document.getElementById('ruleBidStep').value, 10) || 1;
       const timerSeconds = parseInt(document.getElementById('ruleTimer').value, 10) || 10;
+      const rawBlind = parseInt(document.getElementById('ruleBlindCount').value, 10) || 0;
+
+      const { normalized: nextRules, constraints } = normalizePoolRules(
+        {
+          ...prev,
+          teamCount: rawTeamCount,
+          squadSize: rawSquadSize,
+          poolSize: rawPoolSize,
+          budgetHalf,
+          bidStepHalf,
+          timerSeconds,
+          blindCount: rawBlind,
+        },
+        prev
+      );
+
+      if (constraints.squadClamped) {
+        showToast(
+          `Squad Size adjusted to ${nextRules.squadSize} (max ${constraints.verseMax} chars per verse for ${nextRules.teamCount} teams).`,
+          'info'
+        );
+      } else if (constraints.blindClamped) {
+        showToast(
+          `Blind Lots adjusted to ${nextRules.blindCount} (${nextRules.teamCount}×${nextRules.squadSize} leaves ${constraints.maxBlind} spare slot${constraints.maxBlind === 1 ? '' : 's'} out of ${constraints.verseMax}).`,
+          'info'
+        );
+      }
 
       if (!local.roomId || !local.roomData) {
-        local.draftRules = { ...prev, teamCount, squadSize, poolSize, budgetHalf, bidStepHalf, timerSeconds };
+        local.draftRules = nextRules;
         renderCreateRoomSetup();
         return;
       }
@@ -1940,7 +2312,7 @@
       // Rebuild teams array preserving existing human captains and AI slots up to teamCount
       const oldTeams = local.roomData.teams || [];
       const teams = [];
-      for (let i = 0; i < teamCount; i++) {
+      for (let i = 0; i < nextRules.teamCount; i++) {
         const existing = oldTeams[i];
         const hasHuman = Boolean(existing && existing.captainUid);
         const isExistingAI = Boolean(existing && !hasHuman && existing.isAI);
@@ -1950,13 +2322,13 @@
           captainUid: hasHuman ? existing.captainUid : null,
           captainName: hasHuman ? existing.captainName : (isExistingAI ? (existing.captainName || `AI Bot ${i + 1}`) : null),
           isAI: isExistingAI,
-          budgetHalf,
+          budgetHalf: nextRules.budgetHalf,
           roster: [],
         });
       }
 
       await patchRoom(local.roomId, {
-        rules: { ...prev, teamCount, squadSize, poolSize, budgetHalf, bidStepHalf, timerSeconds },
+        rules: nextRules,
         teams,
       });
     };
@@ -2020,13 +2392,24 @@
     // -------------------------------------------------------------------------
     // 9. START AUCTION & SEQUENTIAL AUTO-QUEUE ENGINE
     // -------------------------------------------------------------------------
+    function renderMysteryAvatarHTML(sizeClass = 'w-7 h-7', textClass = 'text-xl') {
+      return `
+        <div class="${sizeClass} bg-gradient-to-br from-violet-900/90 via-slate-900 to-slate-950 border border-violet-500/40 shrink-0 flex items-center justify-center font-display ${textClass} text-violet-300">
+          ?
+        </div>
+      `;
+    }
+
     async function startAuctionInternal(room) {
-      const rules = room.rules;
+      const rules = normalizePoolRules(room.rules).normalized;
       const universe = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
       const shuffled = cryptoShuffle(universe.characters).slice(0, rules.poolSize);
+      const blindCount = Math.min(3, Math.max(0, Number(rules.blindCount) || 0), shuffled.length);
+      const blindIndices = new Set(cryptoShuffle(shuffled.map((_, i) => i)).slice(0, blindCount));
       const pool = shuffled.map((char, idx) => ({
         serial: idx + 1,
         char,
+        isBlind: blindIndices.has(idx),
         status: idx === 0 ? 'ACTIVE' : 'HIDDEN',
         soldToTeamId: null,
         soldPriceHalf: 0,
@@ -2040,11 +2423,15 @@
         roster: [],
       }));
 
-      const firstChar = pool[0].char;
+      const firstLot = pool[0];
+      const firstLotLog = firstLot.isBlind
+        ? '🕶️ Lot #1: MYSTERY BLIND LOT (Hidden until sold!)'
+        : `🎲 Lot #1 revealed: ${firstLot.char.name} (${firstLot.char.ovr} OVR)`;
       const timerEndsAt = Date.now() + rules.timerSeconds * 1000;
 
       await patchRoom(local.roomId, {
         status: 'AUCTION',
+        rules,
         teams,
         pool,
         auction: {
@@ -2060,8 +2447,8 @@
           lastResult: null,
         },
         logs: [
-          { text: `🎲 Lot #1 revealed: ${firstChar.name} (${firstChar.ovr} OVR)`, type: 'info', time: nowTime() },
-          { text: `🚀 Auction started in ${universe.name} (${rules.poolSize} characters in auto-queue)!`, type: 'info', time: nowTime() },
+          { text: firstLotLog, type: 'info', time: nowTime() },
+          { text: `🚀 Auction started in ${universe.name} (${rules.poolSize} characters${blindCount ? `, ${blindCount} blind` : ''} in auto-queue)!`, type: 'info', time: nowTime() },
           ...(room.logs || []),
         ].slice(0, 40),
       });
@@ -2123,16 +2510,23 @@
         resultBanner.classList.remove('hidden');
         activeCard.classList.add('hidden');
         const res = auction.lastResult;
+        const hiddenUnsoldBlind = Boolean(res.isBlind && !res.sold);
         const badge = document.getElementById('lotResultBadge');
-        badge.textContent = res.sold ? 'SOLD!' : 'UNSOLD (SKIPPED)';
+        badge.textContent = res.sold
+          ? (res.isBlind ? 'BLIND REVEAL • SOLD!' : 'SOLD!')
+          : (res.isBlind ? 'BLIND LOT UNSOLD' : 'UNSOLD (SKIPPED)');
         badge.className = res.sold
           ? 'inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-emerald-500/20 text-emerald-300'
           : 'inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-slate-700 text-slate-300';
-        document.getElementById('lotResultAvatar').innerHTML = renderCharacterAvatarHTML(res.char, 'w-14 h-14 !rounded-2xl', 'text-base');
-        document.getElementById('lotResultCharName').textContent = res.char.name;
+        document.getElementById('lotResultAvatar').innerHTML = hiddenUnsoldBlind
+          ? renderMysteryAvatarHTML('w-14 h-14 !rounded-2xl', 'text-2xl')
+          : renderCharacterAvatarHTML(res.char, 'w-14 h-14 !rounded-2xl', 'text-base');
+        document.getElementById('lotResultCharName').textContent = hiddenUnsoldBlind ? 'MYSTERY CHARACTER' : res.char.name;
         document.getElementById('lotResultDetail').textContent = res.sold
           ? `Drafted by ${res.teamName} for ${formatRupees(res.priceHalf)}`
-          : 'No bids placed — moving to next character in queue';
+          : (res.isBlind
+            ? 'Blind lot received no bids — identity stays hidden & excluded from auto-fill'
+            : 'No bids placed — moving to next character in queue');
       } else {
         resultBanner.classList.add('hidden');
         activeCard.classList.remove('hidden');
@@ -2140,22 +2534,33 @@
         const activeItem = room.pool.find(p => p.serial === auction.activeSerial) || room.pool[0];
         if (activeItem) {
           const ch = activeItem.char;
+          const hasBid = auction.currentBidHalf > 0 && auction.highestBidderId !== null;
+          // Keep blind lot identity & abilities hidden throughout bidding until sold
+          const isHiddenBlind = Boolean(activeItem.isBlind);
+
           if (local.lastRevealedSerial !== activeItem.serial) {
             local.lastRevealedSerial = activeItem.serial;
             playTone(620, 0.14, 'triangle', 0.12);
           }
 
           document.getElementById('activeLotSerialBadge').textContent = `LOT #${activeItem.serial}`;
-          document.getElementById('activeCharRoleBadge').textContent = ch.role;
-          document.getElementById('activeCharName').textContent = ch.name;
-          document.getElementById('activeCharOvr').textContent = `${ch.ovr} OVR`;
+          const roleBadge = document.getElementById('activeCharRoleBadge');
+          roleBadge.textContent = isHiddenBlind ? 'BLIND LOT • HIDDEN UNTIL SOLD' : ch.role;
+          roleBadge.className = isHiddenBlind
+            ? 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-violet-500/25 text-violet-200 border border-violet-500/40'
+            : 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300';
 
-          // Render solo character portrait beside name
+          document.getElementById('activeCharName').textContent = isHiddenBlind ? 'MYSTERY CHARACTER' : ch.name;
+          document.getElementById('activeCharOvr').textContent = isHiddenBlind ? '??? OVR' : `${ch.ovr} OVR`;
+
+          // Render solo character portrait beside name (hidden while blind lot is in bidding)
           const portraitFrame = document.getElementById('activeCharPortraitFrame');
-          portraitFrame.style.borderColor = universe.accent;
-          portraitFrame.innerHTML = renderCharacterAvatarHTML(ch, 'w-full h-full !rounded-none !border-0', 'text-xl');
+          portraitFrame.style.borderColor = isHiddenBlind ? '#8b5cf6' : universe.accent;
+          portraitFrame.innerHTML = isHiddenBlind
+            ? renderMysteryAvatarHTML('w-full h-full !rounded-none !border-0', 'text-3xl')
+            : renderCharacterAvatarHTML(ch, 'w-full h-full !rounded-none !border-0', 'text-xl');
 
-          // Render 5 Stats
+          // Render 5 Stats (hidden while blind lot is in bidding)
           const statLabels = [
             { key: 'str', label: 'STR' },
             { key: 'spd', label: 'SPD' },
@@ -2164,19 +2569,20 @@
             { key: 'dur', label: 'DUR' },
           ];
           document.getElementById('activeCharStatsGrid').innerHTML = statLabels.map(s => `
-            <div class="p-2 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div class="p-2 rounded-xl bg-slate-900/90 border ${isHiddenBlind ? 'border-violet-500/30' : 'border-slate-800'}">
               <p class="text-[10px] font-bold text-slate-400">${s.label}</p>
-              <p class="font-mono text-sm sm:text-base font-extrabold text-white">${ch.stats[s.key]}</p>
+              <p class="font-mono text-sm sm:text-base font-extrabold ${isHiddenBlind ? 'text-violet-300' : 'text-white'}">${isHiddenBlind ? '??' : ch.stats[s.key]}</p>
             </div>
           `).join('');
 
           // Highest Bid & Leader
-          const hasBid = auction.currentBidHalf > 0 && auction.highestBidderId !== null;
           const leaderTeam = hasBid ? room.teams.find(t => t.id === auction.highestBidderId) : null;
           document.getElementById('currentBidAmount').textContent = hasBid ? formatRupees(auction.currentBidHalf) : 'OPENING';
           document.getElementById('currentLeaderText').textContent = leaderTeam
             ? `${leaderTeam.name} (${leaderTeam.captainName})`
-            : `Starts at ${formatRupees(rules.bidStepHalf)}`;
+            : (isHiddenBlind
+              ? `Starts at ${formatRupees(rules.bidStepHalf)} • Revealed when sold!`
+              : `Starts at ${formatRupees(rules.bidStepHalf)}`);
 
           // Human Captain Bidding Controls
           const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
@@ -2222,6 +2628,7 @@
         const color = TEAM_COLORS[idx % TEAM_COLORS.length];
         const isMine = t.captainUid === currentUser.uid;
         const isLeader = auction.highestBidderId === t.id && auction.phase === 'BIDDING';
+        const hasPassed = auction.phase === 'BIDDING' && (auction.passedTeamIds || []).includes(t.id);
         const rosterHTML = t.roster.map(entry => `
           <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-xl bg-slate-950/80 border border-slate-800/80">
             <div class="flex items-center gap-2 min-w-0">
@@ -2246,6 +2653,7 @@
                 <div class="flex items-center gap-2">
                   <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${color.badge}">${t.name}</span>
                   <span class="text-xs font-bold text-white">${t.captainName}</span>
+                  ${hasPassed ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-800 text-slate-400 border border-slate-700">Passed</span>' : ''}
                 </div>
               </div>
               <div class="text-right">
@@ -2305,7 +2713,13 @@
 
           if (!auction.isPaused && remaining <= 0) {
             if (isRoomController(room) && !local.hostResolving) {
-              hostAdvanceToNextLot();
+              hostAdvanceToNextLot().then((applied) => {
+                if (!applied && local.roomData?.status === 'AUCTION') {
+                  setTimeout(() => {
+                    if (local.roomData?.status === 'AUCTION' && !local.timerRAF) startTimerLoop();
+                  }, 250);
+                }
+              });
             }
             return;
           }
@@ -2337,7 +2751,13 @@
 
         if (!auction.isPaused && remaining <= 0) {
           if (isRoomController(room) && !local.hostResolving) {
-            window.hostResolveAuction();
+            window.hostResolveAuction().then((applied) => {
+              if (!applied && local.roomData?.status === 'AUCTION') {
+                setTimeout(() => {
+                  if (local.roomData?.status === 'AUCTION' && !local.timerRAF) startTimerLoop();
+                }, 250);
+              }
+            });
           }
           return;
         }
@@ -2347,158 +2767,103 @@
       local.timerRAF = requestAnimationFrame(tick);
     }
 
-    window.placeHumanBid = async (steps = 1) => {
-      const room = local.roomData;
-      if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
-      const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
-      if (!myTeam) return;
-      if (myTeam.roster.length >= room.rules.squadSize) return;
-      if (room.auction.highestBidderId === myTeam.id) return;
-
-      const stepHalf = room.rules.bidStepHalf;
-      const base = room.auction.currentBidHalf > 0 ? room.auction.currentBidHalf : 0;
-      const newBidHalf = base + stepHalf * steps;
-      if (myTeam.budgetHalf < newBidHalf) {
-        showToast('Insufficient budget for that bid!', 'error');
-        return;
-      }
-
-      playTone(740, 0.1, 'triangle', 0.14);
-      const timerEndsAt = Date.now() + room.rules.timerSeconds * 1000;
-      local.lastWholeSecond = room.rules.timerSeconds;
-
-      await patchRoom(local.roomId, {
-        auction: {
-          ...room.auction,
-          currentBidHalf: newBidHalf,
-          highestBidderId: myTeam.id,
-          timerEndsAt,
-        },
-        logs: [
-          { text: `💰 ${myTeam.name} (${myTeam.captainName}) bid ${formatRupees(newBidHalf)}`, type: 'bid', time: nowTime() },
-          ...(room.logs || []),
-        ].slice(0, 40),
-      });
-    };
-
-    window.passCurrentLot = async () => {
-      const room = local.roomData;
-      if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
-      const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
-      if (!myTeam || room.auction.highestBidderId === myTeam.id) return;
-      const passed = new Set(room.auction.passedTeamIds || []);
-      passed.add(myTeam.id);
-
-      await patchRoom(local.roomId, {
-        auction: {
-          ...room.auction,
-          passedTeamIds: Array.from(passed),
-        },
-        logs: [
-          { text: `⏭️ ${myTeam.name} passed on this lot`, type: 'info', time: nowTime() },
-          ...(room.logs || []),
-        ].slice(0, 40),
-      });
-    };
-
-    function scheduleHostAIBid(room) {
-      clearTimeout(local.aiTimeout);
-      if (!isRoomController(room) || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
-
-      const delay = 1300 + Math.floor(Math.random() * 1400);
-      local.aiTimeout = setTimeout(async () => {
-        const latest = local.roomData;
-        if (!latest || latest.status !== 'AUCTION' || latest.auction.phase !== 'BIDDING' || latest.auction.isPaused) return;
-        const activeItem = latest.pool.find(p => p.serial === latest.auction.activeSerial);
-        if (!activeItem) return;
-
-        const stepHalf = latest.rules.bidStepHalf;
-        const nextBidHalf = latest.auction.currentBidHalf > 0
-          ? latest.auction.currentBidHalf + stepHalf
-          : stepHalf;
-
-        // Evaluate AI valuation based on character OVR & remaining budget
-        const charOvr = activeItem.char.ovr;
-        const maxWillingHalf = Math.max(
-          stepHalf,
-          Math.round(((charOvr - 68) / 32) * latest.rules.budgetHalf * 0.52)
-        );
-
-        const eligibleBots = latest.teams.filter(t => {
-          if (!t.isAI) return false;
-          if (t.roster.length >= latest.rules.squadSize) return false;
-          if (latest.auction.highestBidderId === t.id) return false;
-          if ((latest.auction.passedTeamIds || []).includes(t.id)) return false;
-          if (t.budgetHalf < nextBidHalf) return false;
-          return nextBidHalf <= Math.min(t.budgetHalf, maxWillingHalf);
-        });
-
-        if (!eligibleBots.length) return;
-        const bot = eligibleBots[Math.floor(Math.random() * eligibleBots.length)];
-
-        playTone(660, 0.09, 'sine', 0.1);
-        const timerEndsAt = Date.now() + latest.rules.timerSeconds * 1000;
-        local.lastWholeSecond = latest.rules.timerSeconds;
-
-        await patchRoom(local.roomId, {
-          auction: {
-            ...latest.auction,
-            currentBidHalf: nextBidHalf,
-            highestBidderId: bot.id,
-            timerEndsAt,
-          },
-          logs: [
-            { text: `🤖 ${bot.name} (${bot.captainName}) bid ${formatRupees(nextBidHalf)}`, type: 'bid', time: nowTime() },
-            ...(latest.logs || []),
-          ].slice(0, 40),
-        });
-      }, delay);
+    function isLotBiddingOpen(room, expectedSerial) {
+      if (!room || room.status !== 'AUCTION') return false;
+      if (room.auction.phase !== 'BIDDING' || room.auction.isPaused) return false;
+      if (room.auction.activeSerial !== expectedSerial) return false;
+      const item = (room.pool || []).find(p => p.serial === expectedSerial);
+      return Boolean(item && item.status === 'ACTIVE');
     }
 
-    window.hostResolveAuction = async () => {
-      if (!isRoomController() || !local.roomData || local.hostResolving) return;
-      const room = local.roomData;
-      if (room.auction.activeSerial === null || room.auction.phase !== 'BIDDING') return;
+    function findDraftedTeamForLot(room, item) {
+      return (room.teams || []).find(t =>
+        (t.roster || []).some(r => r.serial === item.serial || r.char?.id === item.char?.id)
+      );
+    }
 
-      local.hostResolving = true;
-      clearTimeout(local.aiTimeout);
+    function shouldAutoResolveFromPasses(room) {
+      if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) {
+        return false;
+      }
+      const passedSet = new Set(room.auction.passedTeamIds || []);
+      const hasBid = room.auction.currentBidHalf > 0 && room.auction.highestBidderId !== null;
+      const remainingContenders = (room.teams || []).filter(t => {
+        if (t.roster.length >= room.rules.squadSize) return false;
+        if (hasBid && t.id === room.auction.highestBidderId) return false;
+        return !passedSet.has(t.id);
+      });
+      return remainingContenders.length === 0;
+    }
 
-      try {
-        const activeSerial = room.auction.activeSerial;
-        const activeIdx = room.pool.findIndex(p => p.serial === activeSerial);
-        if (activeIdx === -1) return;
+    function buildLotResolutionResult(room, expectedSerial, prependLogs = []) {
+      const activeIdx = room.pool.findIndex(p => p.serial === expectedSerial);
+      if (activeIdx === -1) return { reason: 'missing_lot' };
+      const item = room.pool[activeIdx];
 
-        const item = room.pool[activeIdx];
-        const sold = room.auction.currentBidHalf > 0 && room.auction.highestBidderId !== null;
-        const winnerTeamId = sold ? room.auction.highestBidderId : null;
-        const priceHalf = sold ? room.auction.currentBidHalf : 0;
-
-        const updatedPool = room.pool.map((p, i) =>
+      // Defense-in-depth: never add a character/serial that already appears in any team's roster
+      const existingOwner = findDraftedTeamForLot(room, item);
+      if (existingOwner) {
+        const fixedPool = room.pool.map((p, i) =>
           i === activeIdx
-            ? { ...p, status: sold ? 'SOLD' : 'UNSOLD', soldToTeamId: winnerTeamId, soldPriceHalf: priceHalf }
+            ? { ...p, status: 'SOLD', soldToTeamId: existingOwner.id, soldPriceHalf: p.soldPriceHalf || 0 }
             : p
         );
+        return {
+          patch: {
+            pool: fixedPool,
+            auction: {
+              ...room.auction,
+              phase: 'RESULT',
+              transitionEndsAt: Date.now() + 2500,
+              lastResult: {
+                sold: true,
+                isBlind: Boolean(item.isBlind),
+                char: item.char,
+                teamName: `${existingOwner.name} (${existingOwner.captainName})`,
+                priceHalf: item.soldPriceHalf || 0,
+              },
+            },
+          },
+          meta: { sold: true, resolved: true },
+        };
+      }
 
-        let winnerTeamName = '';
-        const updatedTeams = room.teams.map(t => {
-          if (sold && t.id === winnerTeamId) {
-            winnerTeamName = `${t.name} (${t.captainName})`;
-            return {
-              ...t,
-              budgetHalf: Math.max(0, t.budgetHalf - priceHalf),
-              roster: [...t.roster, { char: item.char, priceHalf, serial: item.serial }],
-            };
-          }
-          return t;
-        });
+      const hasBid = room.auction.currentBidHalf > 0 && room.auction.highestBidderId !== null;
+      const winnerTeam = hasBid ? room.teams.find(t => t.id === room.auction.highestBidderId) : null;
+      const canDraft = Boolean(winnerTeam && winnerTeam.roster.length < room.rules.squadSize);
+      const sold = hasBid && canDraft;
+      const winnerTeamId = sold ? winnerTeam.id : null;
+      const priceHalf = sold ? room.auction.currentBidHalf : 0;
 
-        playTone(sold ? 880 : 320, 0.22, 'triangle', 0.14);
+      const updatedPool = room.pool.map((p, i) =>
+        i === activeIdx
+          ? { ...p, status: sold ? 'SOLD' : 'UNSOLD', soldToTeamId: winnerTeamId, soldPriceHalf: priceHalf }
+          : p
+      );
 
-        const logMsg = sold
-          ? `🔨 SOLD! ${item.char.name} drafted by ${winnerTeamName} for ${formatRupees(priceHalf)}`
-          : `💨 UNSOLD: ${item.char.name} received no bids.`;
+      let winnerTeamName = '';
+      const updatedTeams = room.teams.map(t => {
+        if (sold && t.id === winnerTeamId) {
+          winnerTeamName = `${t.name} (${t.captainName})`;
+          return {
+            ...t,
+            budgetHalf: Math.max(0, t.budgetHalf - priceHalf),
+            roster: [...t.roster, { char: item.char, priceHalf, serial: item.serial }],
+          };
+        }
+        return t;
+      });
 
-        await patchRoom(local.roomId, {
+      const logMsg = sold
+        ? (item.isBlind
+          ? `👁️ SOLD! Blind Lot #${item.serial} revealed — ${item.char.name} (${item.char.ovr} OVR) drafted by ${winnerTeamName} for ${formatRupees(priceHalf)}`
+          : `🔨 SOLD! ${item.char.name} drafted by ${winnerTeamName} for ${formatRupees(priceHalf)}`)
+        : (item.isBlind
+          ? `🕶️ UNSOLD BLIND LOT #${item.serial}: Mystery Character received no bids (excluded from auto-fill).`
+          : `💨 UNSOLD: ${item.char.name} received no bids.`);
+
+      return {
+        patch: {
           teams: updatedTeams,
           pool: updatedPool,
           auction: {
@@ -2507,63 +2872,435 @@
             transitionEndsAt: Date.now() + 2500,
             lastResult: {
               sold,
+              isBlind: Boolean(item.isBlind),
               char: item.char,
               teamName: winnerTeamName,
               priceHalf,
             },
           },
-          logs: [{ text: logMsg, type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+          logs: [{ text: logMsg, type: 'info', time: nowTime() }, ...prependLogs, ...(room.logs || [])].slice(0, 40),
+        },
+        meta: { sold, resolved: true, timerSeconds: room.rules.timerSeconds },
+      };
+    }
+
+    window.placeHumanBid = async (steps = 1) => {
+      if (local.bidInFlight) return;
+      const snapshot = local.roomData;
+      if (!snapshot || snapshot.status !== 'AUCTION' || snapshot.auction.phase !== 'BIDDING' || snapshot.auction.isPaused) return;
+      const myTeamSnap = snapshot.teams.find(t => t.captainUid === currentUser.uid);
+      if (!myTeamSnap) return;
+      if (myTeamSnap.roster.length >= snapshot.rules.squadSize) return;
+      if (snapshot.auction.highestBidderId === myTeamSnap.id) return;
+
+      const expectedSerial = snapshot.auction.activeSerial;
+      const expectedBidHalf = snapshot.auction.currentBidHalf || 0;
+      const stepHalf = snapshot.rules.bidStepHalf;
+      const desiredBidHalf = expectedBidHalf + stepHalf * steps;
+      if (myTeamSnap.budgetHalf < desiredBidHalf) {
+        showToast('Insufficient budget for that bid!', 'error');
+        return;
+      }
+
+      local.bidInFlight = true;
+      try {
+        const res = await mutateRoom(local.roomId, (room) => {
+          if (!isLotBiddingOpen(room, expectedSerial)) return { reason: 'lot_closed' };
+          const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
+          if (!myTeam || myTeam.roster.length >= room.rules.squadSize) return { reason: 'squad_full' };
+          if (room.auction.highestBidderId === myTeam.id) return { reason: 'already_leading' };
+          if ((room.auction.passedTeamIds || []).includes(myTeam.id)) return { reason: 'already_passed' };
+          if ((room.auction.currentBidHalf || 0) !== expectedBidHalf) return { reason: 'stale_bid' };
+          if (myTeam.budgetHalf < desiredBidHalf) return { reason: 'insufficient_budget' };
+
+          const timerEndsAt = Date.now() + room.rules.timerSeconds * 1000;
+          const bidLog = { text: `💰 ${myTeam.name} (${myTeam.captainName}) bid ${formatRupees(desiredBidHalf)}`, type: 'bid', time: nowTime() };
+          const updatedRoom = {
+            ...room,
+            auction: {
+              ...room.auction,
+              currentBidHalf: desiredBidHalf,
+              highestBidderId: myTeam.id,
+              timerEndsAt,
+            },
+          };
+
+          if (shouldAutoResolveFromPasses(updatedRoom)) {
+            return buildLotResolutionResult(updatedRoom, expectedSerial, [bidLog]);
+          }
+
+          return {
+            patch: {
+              auction: updatedRoom.auction,
+              logs: [bidLog, ...(room.logs || [])].slice(0, 40),
+            },
+            meta: { timerSeconds: room.rules.timerSeconds, resolved: false },
+          };
         });
+
+        if (res.applied) {
+          if (res.data.resolved) {
+            clearTimeout(local.aiTimeout);
+            playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
+          } else {
+            playTone(740, 0.1, 'triangle', 0.14);
+          }
+          local.lastWholeSecond = res.data.timerSeconds;
+        } else if (res.reason === 'stale_bid') {
+          showToast('Another bid landed first — bid updated!', 'info');
+        }
+      } finally {
+        local.bidInFlight = false;
+      }
+    };
+
+    window.passCurrentLot = async () => {
+      const snapshot = local.roomData;
+      if (!snapshot || snapshot.status !== 'AUCTION' || snapshot.auction.phase !== 'BIDDING' || snapshot.auction.isPaused) return;
+      const expectedSerial = snapshot.auction.activeSerial;
+
+      const res = await mutateRoom(local.roomId, (room) => {
+        if (!isLotBiddingOpen(room, expectedSerial)) return { reason: 'lot_closed' };
+        const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
+        if (!myTeam || room.auction.highestBidderId === myTeam.id) return { reason: 'cannot_pass' };
+        const passed = new Set(room.auction.passedTeamIds || []);
+        if (passed.has(myTeam.id)) return { reason: 'already_passed' };
+        passed.add(myTeam.id);
+
+        const passLog = { text: `⏭️ ${myTeam.name} passed on this lot`, type: 'info', time: nowTime() };
+        const updatedRoom = {
+          ...room,
+          auction: {
+            ...room.auction,
+            passedTeamIds: Array.from(passed),
+          },
+        };
+
+        if (shouldAutoResolveFromPasses(updatedRoom)) {
+          return buildLotResolutionResult(updatedRoom, expectedSerial, [passLog]);
+        }
+
+        return {
+          patch: {
+            auction: updatedRoom.auction,
+            logs: [passLog, ...(room.logs || [])].slice(0, 40),
+          },
+          meta: { resolved: false },
+        };
+      });
+
+      if (res.applied && res.data?.resolved) {
+        clearTimeout(local.aiTimeout);
+        playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
+      }
+    };
+
+    function scheduleHostAIBid(room) {
+      clearTimeout(local.aiTimeout);
+      if (!isRoomController(room) || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
+
+      const expectedSerial = room.auction.activeSerial;
+      const expectedBidHalf = room.auction.currentBidHalf || 0;
+      const delay = 1300 + Math.floor(Math.random() * 1400);
+
+      local.aiTimeout = setTimeout(async () => {
+        const res = await mutateRoom(local.roomId, (latest) => {
+          if (!isLotBiddingOpen(latest, expectedSerial)) return { reason: 'lot_closed' };
+          if ((latest.auction.currentBidHalf || 0) !== expectedBidHalf) return { reason: 'stale_bid' };
+          const activeItem = latest.pool.find(p => p.serial === expectedSerial);
+          if (!activeItem) return { reason: 'missing_lot' };
+
+          const stepHalf = latest.rules.bidStepHalf;
+          const nextBidHalf = expectedBidHalf > 0 ? expectedBidHalf + stepHalf : stepHalf;
+
+          // Do not peek at blind lot stats while bidding; gamble on opening blind bids ~50% of the time
+          const isBlindLot = Boolean(activeItem.isBlind);
+          const skipBlindOpening = isBlindLot && expectedBidHalf === 0 && Math.random() < 0.5;
+          const charOvr = isBlindLot ? 80 : activeItem.char.ovr;
+          const maxWillingHalf = Math.max(
+            stepHalf,
+            Math.round(((charOvr - 68) / 32) * latest.rules.budgetHalf * 0.52)
+          );
+
+          const eligibleBots = skipBlindOpening ? [] : latest.teams.filter(t => {
+            if (!t.isAI) return false;
+            if (t.roster.length >= latest.rules.squadSize) return false;
+            if (latest.auction.highestBidderId === t.id) return false;
+            if ((latest.auction.passedTeamIds || []).includes(t.id)) return false;
+            if (t.budgetHalf < nextBidHalf) return false;
+            return nextBidHalf <= Math.min(t.budgetHalf, maxWillingHalf);
+          });
+
+          if (!eligibleBots.length) {
+            const passed = new Set(latest.auction.passedTeamIds || []);
+            const newlyPassingBots = latest.teams.filter(t =>
+              t.isAI &&
+              t.roster.length < latest.rules.squadSize &&
+              latest.auction.highestBidderId !== t.id &&
+              !passed.has(t.id)
+            );
+            if (!newlyPassingBots.length) return { reason: 'no_eligible_bots' };
+
+            newlyPassingBots.forEach(b => passed.add(b.id));
+            const passNames = newlyPassingBots.map(b => b.name).join(', ');
+            const aiPassLog = { text: `⏭️ ${passNames} passed on this lot`, type: 'info', time: nowTime() };
+            const updatedRoom = {
+              ...latest,
+              auction: {
+                ...latest.auction,
+                passedTeamIds: Array.from(passed),
+              },
+            };
+
+            if (shouldAutoResolveFromPasses(updatedRoom)) {
+              return buildLotResolutionResult(updatedRoom, expectedSerial, [aiPassLog]);
+            }
+
+            return {
+              patch: {
+                auction: updatedRoom.auction,
+                logs: [aiPassLog, ...(latest.logs || [])].slice(0, 40),
+              },
+              meta: { resolved: false, aiPassed: true, timerSeconds: latest.rules.timerSeconds },
+            };
+          }
+
+          const bot = eligibleBots[Math.floor(Math.random() * eligibleBots.length)];
+          const timerEndsAt = Date.now() + latest.rules.timerSeconds * 1000;
+          const botBidLog = { text: `🤖 ${bot.name} (${bot.captainName}) bid ${formatRupees(nextBidHalf)}`, type: 'bid', time: nowTime() };
+          const updatedRoom = {
+            ...latest,
+            auction: {
+              ...latest.auction,
+              currentBidHalf: nextBidHalf,
+              highestBidderId: bot.id,
+              timerEndsAt,
+            },
+          };
+
+          if (shouldAutoResolveFromPasses(updatedRoom)) {
+            return buildLotResolutionResult(updatedRoom, expectedSerial, [botBidLog]);
+          }
+
+          return {
+            patch: {
+              auction: updatedRoom.auction,
+              logs: [botBidLog, ...(latest.logs || [])].slice(0, 40),
+            },
+            meta: { timerSeconds: latest.rules.timerSeconds, resolved: false },
+          };
+        });
+
+        if (res.applied) {
+          if (res.data?.resolved) {
+            playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
+          } else if (!res.data?.aiPassed) {
+            playTone(660, 0.09, 'sine', 0.1);
+            local.lastWholeSecond = res.data.timerSeconds;
+          }
+        }
+      }, delay);
+    }
+
+    window.hostResolveAuction = async () => {
+      if (!isRoomController() || !local.roomData || local.hostResolving) return false;
+      const snap = local.roomData;
+      if (snap.auction.activeSerial === null || snap.auction.phase !== 'BIDDING') return false;
+
+      local.hostResolving = true;
+      clearTimeout(local.aiTimeout);
+
+      try {
+        const expectedSerial = snap.auction.activeSerial;
+        const res = await mutateRoom(local.roomId, (room) => {
+          if (!isLotBiddingOpen(room, expectedSerial)) return { reason: 'lot_closed' };
+          if (Date.now() < room.auction.timerEndsAt && !shouldAutoResolveFromPasses(room)) {
+            return { reason: 'timer_extended' };
+          }
+          return buildLotResolutionResult(room, expectedSerial);
+        });
+
+        if (res.applied) {
+          playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
+        }
+        return res.applied;
       } finally {
         local.hostResolving = false;
       }
     };
 
+    function assignRandomUnsoldToIncompleteTeams(room) {
+      const squadSize = room.rules.squadSize;
+      const incomplete = room.teams.filter(t => t.roster.length < squadSize);
+      if (!incomplete.length) return null;
+
+      const draftedSerials = new Set();
+      const draftedCharIds = new Set();
+      for (const t of room.teams) {
+        for (const r of (t.roster || [])) {
+          if (r.serial !== undefined) draftedSerials.add(r.serial);
+          if (r.char?.id) draftedCharIds.add(r.char.id);
+        }
+      }
+
+      // Exclude unsold blind lots from automatic random squad completion
+      const unsoldPoolItems = room.pool.filter(
+        p => p.status === 'UNSOLD' && !p.isBlind && !draftedSerials.has(p.serial) && !draftedCharIds.has(p.char?.id)
+      );
+      if (!unsoldPoolItems.length) return null;
+
+      const shuffledUnsold = cryptoShuffle(unsoldPoolItems);
+      const teamOrder = cryptoShuffle(incomplete.map(t => t.id));
+      const workingCounts = new Map(room.teams.map(t => [t.id, t.roster.length]));
+      const assignedByTeamId = new Map();
+      const poolAssignments = new Map();
+
+      let cursor = 0;
+      let progress = true;
+      while (progress && cursor < shuffledUnsold.length) {
+        progress = false;
+        for (const teamId of teamOrder) {
+          if (cursor >= shuffledUnsold.length) break;
+          const count = workingCounts.get(teamId) || 0;
+          if (count < squadSize) {
+            const lot = shuffledUnsold[cursor++];
+            workingCounts.set(teamId, count + 1);
+            if (!assignedByTeamId.has(teamId)) assignedByTeamId.set(teamId, []);
+            assignedByTeamId.get(teamId).push(lot);
+            poolAssignments.set(lot.serial, teamId);
+            progress = true;
+          }
+        }
+      }
+
+      if (!poolAssignments.size) return null;
+
+      const updatedTeams = room.teams.map(t => {
+        const extras = assignedByTeamId.get(t.id);
+        if (!extras || !extras.length) return t;
+        return {
+          ...t,
+          roster: [
+            ...t.roster,
+            ...extras.map(lot => ({
+              char: lot.char,
+              priceHalf: 0,
+              serial: lot.serial,
+              autoAssigned: true,
+            })),
+          ],
+        };
+      });
+
+      const updatedPool = room.pool.map(p => {
+        const assignedTeamId = poolAssignments.get(p.serial);
+        if (assignedTeamId === undefined) return p;
+        return {
+          ...p,
+          status: 'SOLD',
+          soldToTeamId: assignedTeamId,
+          soldPriceHalf: 0,
+          autoAssigned: true,
+        };
+      });
+
+      const autoLogs = [];
+      for (const t of updatedTeams) {
+        const extras = assignedByTeamId.get(t.id);
+        if (!extras || !extras.length) continue;
+        const names = extras.map(lot => `${lot.char.name} (${lot.char.ovr} OVR)`).join(', ');
+        autoLogs.push({
+          text: `🎲 Random unsold fill for ${t.name} (${t.captainName}): ${names}`,
+          type: 'info',
+          time: nowTime(),
+        });
+      }
+
+      return { updatedTeams, updatedPool, autoLogs };
+    }
+
     async function hostAdvanceToNextLot() {
-      if (!isRoomController() || !local.roomData || local.hostResolving) return;
-      const room = local.roomData;
-      if (room.auction.phase !== 'RESULT' || room.auction.isPaused) return;
+      if (!isRoomController() || !local.roomData || local.hostResolving) return false;
+      const snap = local.roomData;
+      if (snap.auction.phase !== 'RESULT' || snap.auction.isPaused) return false;
 
       local.hostResolving = true;
       try {
-        const allSquadsFull = room.teams.every(t => t.roster.length >= room.rules.squadSize);
-        const nextHiddenIdx = room.pool.findIndex(p => p.status === 'HIDDEN');
+        const expectedSerial = snap.auction.activeSerial;
+        const res = await mutateRoom(local.roomId, (room) => {
+          if (room.status !== 'AUCTION' || room.auction.phase !== 'RESULT' || room.auction.isPaused) {
+            return { reason: 'not_result' };
+          }
+          if (room.auction.activeSerial !== expectedSerial) {
+            return { reason: 'serial_mismatch' };
+          }
+          if (Date.now() < room.auction.transitionEndsAt) {
+            return { reason: 'transition_not_done' };
+          }
 
-        if (allSquadsFull || nextHiddenIdx === -1) {
-          await patchRoom(local.roomId, {
-            status: 'VERDICT',
-            logs: [{ text: '🏁 Auction complete! Calculating Multiverse Battle Verdict...', type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
-          });
-          return;
-        }
+          const allSquadsFull = room.teams.every(t => t.roster.length >= room.rules.squadSize);
+          const nextHiddenIdx = room.pool.findIndex(p => p.status === 'HIDDEN');
 
-        const nextItem = room.pool[nextHiddenIdx];
-        const updatedPool = room.pool.map((p, idx) =>
-          idx === nextHiddenIdx ? { ...p, status: 'ACTIVE' } : p
-        );
+          if (allSquadsFull || nextHiddenIdx === -1) {
+            const fillResult = (!allSquadsFull && nextHiddenIdx === -1)
+              ? assignRandomUnsoldToIncompleteTeams(room)
+              : null;
+            const logs = [
+              { text: '🏁 Auction complete! Calculating Multiverse Battle Verdict...', type: 'info', time: nowTime() },
+              ...(fillResult ? fillResult.autoLogs : []),
+              ...(room.logs || []),
+            ].slice(0, 40);
 
-        const timerEndsAt = Date.now() + room.rules.timerSeconds * 1000;
-        local.lastWholeSecond = room.rules.timerSeconds;
+            return {
+              patch: {
+                status: 'VERDICT',
+                ...(fillResult ? { teams: fillResult.updatedTeams, pool: fillResult.updatedPool } : {}),
+                logs,
+              },
+              meta: { timerSeconds: room.rules.timerSeconds },
+            };
+          }
 
-        await patchRoom(local.roomId, {
-          pool: updatedPool,
-          auction: {
-            activeSerial: nextItem.serial,
-            phase: 'BIDDING',
-            currentBidHalf: 0,
-            highestBidderId: null,
-            passedTeamIds: [],
-            timerEndsAt,
-            transitionEndsAt: 0,
-            isPaused: false,
-            pausedRemainingMs: 0,
-            lastResult: null,
-          },
-          logs: [
-            { text: `🎲 Lot #${nextItem.serial} revealed: ${nextItem.char.name} (${nextItem.char.ovr} OVR)`, type: 'info', time: nowTime() },
-            ...(room.logs || []),
-          ].slice(0, 40),
+          const nextItem = room.pool[nextHiddenIdx];
+          const updatedPool = room.pool.map((p, idx) =>
+            idx === nextHiddenIdx ? { ...p, status: 'ACTIVE' } : p
+          );
+          const timerEndsAt = Date.now() + room.rules.timerSeconds * 1000;
+
+          return {
+            patch: {
+              pool: updatedPool,
+              auction: {
+                activeSerial: nextItem.serial,
+                phase: 'BIDDING',
+                currentBidHalf: 0,
+                highestBidderId: null,
+                passedTeamIds: [],
+                timerEndsAt,
+                transitionEndsAt: 0,
+                isPaused: false,
+                pausedRemainingMs: 0,
+                lastResult: null,
+              },
+              logs: [
+                {
+                  text: nextItem.isBlind
+                    ? `🕶️ Lot #${nextItem.serial}: MYSTERY BLIND LOT (Hidden until sold!)`
+                    : `🎲 Lot #${nextItem.serial} revealed: ${nextItem.char.name} (${nextItem.char.ovr} OVR)`,
+                  type: 'info',
+                  time: nowTime(),
+                },
+                ...(room.logs || []),
+              ].slice(0, 40),
+            },
+            meta: { timerSeconds: room.rules.timerSeconds },
+          };
         });
+
+        if (res.applied) {
+          local.lastWholeSecond = res.data.timerSeconds;
+        }
+        return res.applied;
       } finally {
         local.hostResolving = false;
       }
@@ -2659,7 +3396,9 @@
         t.roster.map(r => ({ ...r, teamName: t.name, captainName: t.captainName }))
       );
       const mvp = [...allDrafted].sort((a, b) => b.char.ovr - a.char.ovr)[0];
-      const steal = [...allDrafted].sort((a, b) => (b.char.ovr / Math.max(1, b.priceHalf)) - (a.char.ovr / Math.max(1, a.priceHalf)))[0];
+      const paidDrafted = allDrafted.filter(r => !r.autoAssigned && r.priceHalf > 0);
+      const stealPool = paidDrafted.length ? paidDrafted : allDrafted;
+      const steal = [...stealPool].sort((a, b) => (b.char.ovr / Math.max(1, b.priceHalf)) - (a.char.ovr / Math.max(1, a.priceHalf)))[0];
 
       const mvpCard = document.getElementById('verdictMvpCard');
       if (mvp) {
@@ -2699,6 +3438,7 @@
                 <div class="flex items-center gap-2 min-w-0">
                   ${renderCharacterAvatarHTML(r.char, 'w-7 h-7', 'text-[10px]')}
                   <span class="text-xs font-semibold text-white truncate">${r.char.name}</span>
+                  ${r.autoAssigned ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-violet-500/20 text-violet-300 border border-violet-500/30 shrink-0">Auto</span>' : ''}
                 </div>
                 <div class="flex items-center gap-2 shrink-0 font-mono text-[11px]">
                   <span class="text-amber-300">${r.char.ovr}</span>
@@ -2782,11 +3522,46 @@
     // 14. INITIALIZE ON WINDOW LOAD
     // -------------------------------------------------------------------------
     window.addEventListener('DOMContentLoaded', async () => {
-      await initBackend();
+      const savedRoomId = sessionStorage.getItem('vw_active_room');
+      const sessionName = sessionStorage.getItem('vw_player_name');
       const savedName = localStorage.getItem('vw_player_name');
-      if (savedName) {
+
+      if (sessionName) {
+        setActivePlayerName(sessionName);
+      } else if (savedName) {
         document.getElementById('playerNameInput').value = savedName;
       }
+
+      if (savedRoomId) {
+        document.getElementById('welcomeScreen').classList.add('hidden');
+      }
+
+      await initBackend();
+
+      if (savedRoomId) {
+        try {
+          const room = await readRoom(savedRoomId);
+          if (room) {
+            if (!local.playerName) {
+              const roomPlayer = (room.players || []).find(p => p.uid === currentUser.uid);
+              const roomCaptain = (room.teams || []).find(t => t.captainUid === currentUser.uid);
+              const restoredName = roomPlayer?.name || roomCaptain?.captainName || savedName || '';
+              if (restoredName) {
+                sessionStorage.setItem('vw_player_name', restoredName);
+                setActivePlayerName(restoredName);
+              }
+            }
+            subscribeToRoom(savedRoomId, room);
+          } else {
+            sessionStorage.removeItem('vw_active_room');
+            showScreen('welcomeScreen');
+          }
+        } catch (_) {
+          sessionStorage.removeItem('vw_active_room');
+          showScreen('welcomeScreen');
+        }
+      }
+
       // Pre-warm superhero dataset in background
       getSuperheroDataset();
     });
