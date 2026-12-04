@@ -1,0 +1,56 @@
+name: CI Validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate vercel.json and HTML script syntax & integrity
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          import subprocess
+          from pathlib import Path
+
+          json.loads(Path("vercel.json").read_text(encoding="utf-8"))
+          html = Path("verse_wars_multiverse_auction_arena.html").read_text(encoding="utf-8")
+
+          scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+          assert len(scripts) >= 2, "Expected Firebase config and module scripts"
+          Path("/tmp/main.mjs").write_text(scripts[-1], encoding="utf-8")
+          subprocess.run(["node", "--check", "/tmp/main.mjs"], check=True)
+
+          # Verify 12 unique universes and 12 matching franchise credits
+          u_block = html.split("const UNIVERSES = [", 1)[1].split("const ANILIST_MEDIA_IDS", 1)[0]
+          u_ids = re.findall(r"^\s*id:\s*'([^']+)'", u_block, re.M)
+          assert len(u_ids) == 12 and len(set(u_ids)) == 12, f"Unexpected UNIVERSES: {u_ids}"
+
+          c_block = html.split("const FRANCHISE_CREDITS = [", 1)[1].split("const CREDIT_CATEGORIES", 1)[0]
+          c_ids = re.findall(r"universeId:\s*'([^']+)'", c_block)
+          assert len(c_ids) == 12 and set(c_ids) == set(u_ids), f"Credits mismatch: {c_ids}"
+
+          char_count = len(re.findall(r"makeChar\(", u_block))
+          assert char_count == 288, f"Expected 288 characters, found {char_count}"
+
+          required_ids = [
+              "welcomeScreen", "lobbyScreen", "auctionScreen", "verdictScreen",
+              "creditsScreen", "siteFooter", "roomExitConfirmModal", "footerInfoModal",
+          ]
+          missing = [i for i in required_ids if f'id="{i}"' not in html]
+          assert not missing, f"Missing required IDs: {missing}"
+          print(f"CI PASSED: syntax OK, {len(u_ids)} universes, {char_count} characters, {len(c_ids)} credits")
+          PY
