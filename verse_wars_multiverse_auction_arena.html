@@ -48,6 +48,19 @@
       --vw-text: #F4F4F5;
       --vw-muted: #A1A1AA;
     }
+    html, body {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, a, input, select, [role="button"] {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button {
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
     body {
       font-family: 'Inter', sans-serif;
       background-color: var(--vw-bg);
@@ -89,16 +102,21 @@
       mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 40%, transparent 100%);
       -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 40%, transparent 100%);
     }
-    /* Button System */
+    /* Button System (Low-Latency Touch + Desktop Feedback) */
     .vw-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 0.5rem;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease, opacity 0.16s ease, box-shadow 0.16s ease;
+      min-height: 40px;
+      transition: transform 0.06s ease, opacity 0.1s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
     .vw-btn:active:not(:disabled) {
-      transform: translateY(1px);
+      transform: scale(0.975) translateY(1px);
+      filter: brightness(1.07);
+    }
+    .vw-btn:disabled {
+      cursor: not-allowed;
     }
     .vw-btn:focus-visible,
     .vw-input:focus-visible,
@@ -112,18 +130,11 @@
       border: 1px solid rgba(165, 243, 252, 0.5);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 22px -10px rgba(34, 211, 238, 0.45);
     }
-    .vw-btn-primary:hover:not(:disabled) {
-      background: #38E0F8;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px -10px rgba(34, 211, 238, 0.6);
-    }
     .vw-btn-violet {
       background: #7C3AED;
       color: #FAFAFA;
       border: 1px solid rgba(196, 181, 253, 0.3);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgba(124, 58, 237, 0.45);
-    }
-    .vw-btn-violet:hover:not(:disabled) {
-      background: #8B5CF6;
     }
     .vw-btn-emerald {
       background: #10B981;
@@ -131,44 +142,53 @@
       border: 1px solid rgba(167, 243, 208, 0.45);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -10px rgba(16, 185, 129, 0.45);
     }
-    .vw-btn-emerald:hover:not(:disabled) {
-      background: #34D399;
-    }
     .vw-btn-secondary {
       background: #191D26;
       color: #E4E4E7;
       border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-    .vw-btn-secondary:hover:not(:disabled) {
-      background: #212632;
-      border-color: rgba(255, 255, 255, 0.22);
-      color: #FFFFFF;
     }
     .vw-btn-danger {
       background: rgba(225, 29, 72, 0.14);
       color: #FDA4AF;
       border: 1px solid rgba(244, 63, 94, 0.35);
     }
-    .vw-btn-danger:hover:not(:disabled) {
-      background: rgba(225, 29, 72, 0.24);
-      border-color: rgba(244, 63, 94, 0.55);
-      color: #FFE4E6;
-    }
     .vw-btn-danger-solid {
       background: #DC2626;
       color: #FFFFFF;
       border: 1px solid rgba(254, 202, 202, 0.28);
-    }
-    .vw-btn-danger-solid:hover:not(:disabled) {
-      background: #EF4444;
     }
     .vw-btn-amber-solid {
       background: #D97706;
       color: #FFFFFF;
       border: 1px solid rgba(253, 230, 138, 0.28);
     }
-    .vw-btn-amber-solid:hover:not(:disabled) {
-      background: #F59E0B;
+    @media (hover: hover) and (pointer: fine) {
+      .vw-btn-primary:hover:not(:disabled) {
+        background: #38E0F8;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px -10px rgba(34, 211, 238, 0.6);
+      }
+      .vw-btn-violet:hover:not(:disabled) {
+        background: #8B5CF6;
+      }
+      .vw-btn-emerald:hover:not(:disabled) {
+        background: #34D399;
+      }
+      .vw-btn-secondary:hover:not(:disabled) {
+        background: #212632;
+        border-color: rgba(255, 255, 255, 0.22);
+        color: #FFFFFF;
+      }
+      .vw-btn-danger:hover:not(:disabled) {
+        background: rgba(225, 29, 72, 0.24);
+        border-color: rgba(244, 63, 94, 0.55);
+        color: #FFE4E6;
+      }
+      .vw-btn-danger-solid:hover:not(:disabled) {
+        background: #EF4444;
+      }
+      .vw-btn-amber-solid:hover:not(:disabled) {
+        background: #F59E0B;
+      }
     }
     /* Form Controls */
     .vw-input,
@@ -221,7 +241,7 @@
   <div class="fixed inset-0 pointer-events-none -z-10 vw-grid-overlay"></div>
 
   <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-40 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/[0.08] px-3 sm:px-6 py-3">
+  <header class="sticky top-0 z-40 bg-[#0B0D12]/[0.97] border-b border-white/[0.08] px-3 sm:px-6 py-3">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
       <!-- Studio Brand Lockup -->
       <div class="flex items-center gap-3 shrink-0">
@@ -591,7 +611,7 @@
 
           <!-- Confirm Create Room Button (Shown in Setup Mode before Room Code is generated) -->
           <div id="createRoomConfirmContainer" class="hidden">
-            <button type="button" onclick="confirmCreateRoom()"
+            <button id="confirmCreateRoomBtn" type="button" onclick="confirmCreateRoom()"
               class="vw-btn vw-btn-primary w-full py-4 rounded-xl font-display text-2xl tracking-wider uppercase">
               Create Room
             </button>
@@ -647,7 +667,7 @@
                 <span id="aiHostCountdownBadge" class="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">Starting in 5s</span>
               </div>
               <p class="text-xs text-zinc-300">Bleach Verse rules are locked by the AI Host. The live auction will begin automatically.</p>
-              <button type="button" onclick="triggerAIHostStartNow()"
+              <button id="aiHostStartNowBtn" type="button" onclick="triggerAIHostStartNow()"
                 class="vw-btn vw-btn-primary w-full py-2.5 rounded-lg font-display text-lg tracking-wider uppercase">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                 <span>Ready — Start Immediately</span>
@@ -1138,24 +1158,34 @@
       return id;
     }
 
+    let backendInitPromise = null;
+
+    function ensureBackendReady() {
+      return backendInitPromise || initBackend();
+    }
+
     async function initBackend() {
-      currentUser = { uid: getLocalPlayerId() };
-      try {
-        if (window.__FIREBASE_CONFIG__ && window.__FIREBASE_CONFIG__.apiKey) {
-          const app = initializeApp(window.__FIREBASE_CONFIG__);
-          const auth = getAuth(app);
-          if (typeof auth.authStateReady === 'function') {
-            await auth.authStateReady();
+      if (backendInitPromise) return backendInitPromise;
+      backendInitPromise = (async () => {
+        currentUser = { uid: getLocalPlayerId() };
+        try {
+          if (window.__FIREBASE_CONFIG__ && window.__FIREBASE_CONFIG__.apiKey) {
+            const app = initializeApp(window.__FIREBASE_CONFIG__);
+            const auth = getAuth(app);
+            if (typeof auth.authStateReady === 'function') {
+              await auth.authStateReady();
+            }
+            const fbUser = auth.currentUser || (await signInAnonymously(auth)).user;
+            currentUser = { uid: fbUser.uid };
+            db = getFirestore(app);
+            useFirebase = true;
           }
-          const fbUser = auth.currentUser || (await signInAnonymously(auth)).user;
-          currentUser = { uid: fbUser.uid };
-          db = getFirestore(app);
-          useFirebase = true;
+        } catch (err) {
+          console.warn('Running in local/cross-tab sync mode:', err.message);
+          useFirebase = false;
         }
-      } catch (err) {
-        console.warn('Running in local/cross-tab sync mode:', err.message);
-        useFirebase = false;
-      }
+      })();
+      return backendInitPromise;
     }
 
     async function readRoom(roomId) {
@@ -2135,11 +2165,43 @@
       lastWholeSecond: 10,
       hostResolving: false,
       bidInFlight: false,
+      passInFlight: false,
+      createInFlight: false,
+      joinInFlight: false,
+      slotClaimInFlight: false,
       exitInFlight: false,
       activeScreen: 'welcomeScreen',
       returnScreen: 'welcomeScreen',
       creditsCategory: 'All',
     };
+
+    function triggerTapFeedback() {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(10);
+        }
+      } catch (_) {}
+    }
+
+    function setBtnBusy(btnOrId, busy, busyLabel = 'Working...') {
+      const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+      if (!btn) return;
+      if (busy) {
+        if (!btn.dataset.vwOrigHtml) {
+          btn.dataset.vwOrigHtml = btn.innerHTML;
+        }
+        btn.disabled = true;
+        btn.classList.add('opacity-75', 'cursor-wait');
+        btn.textContent = busyLabel;
+      } else {
+        if (btn.dataset.vwOrigHtml !== undefined) {
+          btn.innerHTML = btn.dataset.vwOrigHtml;
+          delete btn.dataset.vwOrigHtml;
+        }
+        btn.disabled = false;
+        btn.classList.remove('opacity-75', 'cursor-wait');
+      }
+    }
 
     // Consistent Studio Stroke Icon Set (Lucide-style 24x24 grid)
     const VW_ICON_PATHS = {
@@ -2521,11 +2583,18 @@
     window.triggerAIHostStartNow = async function () {
       clearAIHostLobbyCountdown();
       if (!local.roomData || !local.roomData.isAIHost || local.roomData.status !== 'LOBBY') return;
-      await startAuctionInternal(local.roomData);
+      triggerTapFeedback();
+      setBtnBusy('aiHostStartNowBtn', true, 'Starting...');
+      try {
+        await startAuctionInternal(local.roomData);
+      } finally {
+        setBtnBusy('aiHostStartNowBtn', false);
+      }
     };
 
     window.handleCreateRoom = () => {
       if (!local.playerName) return confirmPlayerName();
+      triggerTapFeedback();
       document.getElementById('roomClosedBanner')?.classList.add('hidden');
       sessionStorage.removeItem('vw_active_room');
       local.roomId = null;
@@ -2539,66 +2608,80 @@
 
     window.confirmCreateRoom = async () => {
       if (!local.playerName) return confirmPlayerName();
-      const rules = { ...local.draftRules };
-      const roomId = generateRoomId();
-      const teams = [];
-      for (let i = 0; i < rules.teamCount; i++) {
-        if (i === 0) {
-          teams.push({
-            id: 0,
-            name: 'Team 1',
-            captainUid: currentUser.uid,
-            captainName: local.playerName,
-            isAI: false,
-            budgetHalf: rules.budgetHalf,
-            roster: [],
-          });
-        } else {
-          teams.push({
-            id: i,
-            name: `Team ${i + 1}`,
-            captainUid: null,
-            captainName: null,
-            isAI: false,
-            budgetHalf: rules.budgetHalf,
-            roster: [],
-          });
+      if (local.createInFlight) return;
+      local.createInFlight = true;
+      triggerTapFeedback();
+      setBtnBusy('confirmCreateRoomBtn', true, 'Creating Room...');
+      try {
+        await ensureBackendReady();
+        const rules = { ...local.draftRules };
+        const roomId = generateRoomId();
+        const teams = [];
+        for (let i = 0; i < rules.teamCount; i++) {
+          if (i === 0) {
+            teams.push({
+              id: 0,
+              name: 'Team 1',
+              captainUid: currentUser.uid,
+              captainName: local.playerName,
+              isAI: false,
+              budgetHalf: rules.budgetHalf,
+              roster: [],
+            });
+          } else {
+            teams.push({
+              id: i,
+              name: `Team ${i + 1}`,
+              captainUid: null,
+              captainName: null,
+              isAI: false,
+              budgetHalf: rules.budgetHalf,
+              roster: [],
+            });
+          }
         }
+
+        const newRoom = {
+          roomId,
+          hostUid: currentUser.uid,
+          hostName: local.playerName,
+          isAIHost: false,
+          status: 'LOBBY',
+          createdAt: Date.now(),
+          rules,
+          players: [{ uid: currentUser.uid, name: local.playerName }],
+          teams,
+          pool: [],
+          auction: {
+            activeSerial: null,
+            phase: 'BIDDING',
+            currentBidHalf: 0,
+            highestBidderId: null,
+            passedTeamIds: [],
+            timerEndsAt: 0,
+            transitionEndsAt: 0,
+            isPaused: false,
+            pausedRemainingMs: 0,
+            lastResult: null,
+          },
+          logs: [{ text: `🏟️ Room ${roomId} created by ${local.playerName}`, type: 'info', time: nowTime() }],
+        };
+
+        await writeRoom(roomId, newRoom);
+        subscribeToRoom(roomId, newRoom);
+        showToast(`Created Room ${roomId}`, 'success');
+      } catch (err) {
+        console.error('Create room error:', err);
+        showToast('Could not create room. Please try again.', 'error');
+      } finally {
+        local.createInFlight = false;
+        setBtnBusy('confirmCreateRoomBtn', false);
       }
-
-      const newRoom = {
-        roomId,
-        hostUid: currentUser.uid,
-        hostName: local.playerName,
-        isAIHost: false,
-        status: 'LOBBY',
-        createdAt: Date.now(),
-        rules,
-        players: [{ uid: currentUser.uid, name: local.playerName }],
-        teams,
-        pool: [],
-        auction: {
-          activeSerial: null,
-          phase: 'BIDDING',
-          currentBidHalf: 0,
-          highestBidderId: null,
-          passedTeamIds: [],
-          timerEndsAt: 0,
-          transitionEndsAt: 0,
-          isPaused: false,
-          pausedRemainingMs: 0,
-          lastResult: null,
-        },
-        logs: [{ text: `🏟️ Room ${roomId} created by ${local.playerName}`, type: 'info', time: nowTime() }],
-      };
-
-      await writeRoom(roomId, newRoom);
-      subscribeToRoom(roomId);
-      showToast(`Created Room ${roomId}`, 'success');
     };
 
     window.handleJoinRoom = async () => {
       if (!local.playerName) return confirmPlayerName();
+      if (local.joinInFlight) return;
       const codeInput = document.getElementById('joinRoomCodeInput');
       const errBanner = document.getElementById('joinRoomErrorBanner');
       if (errBanner) errBanner.classList.add('hidden');
@@ -2609,35 +2692,47 @@
         return;
       }
 
-      // Standard Room Join with Late-Joiner Block
-      const room = await readRoom(code);
-      if (!room) {
-        showJoinError(`Room "${code}" not found. Check the Room ID and try again.`);
-        return;
-      }
-      if (room.status === 'CLOSED') {
-        showJoinError('This room was closed by the host.');
-        return;
-      }
-      if (room.status === 'AUCTION') {
-        showJoinError('Room already started — you cannot join an auction that is already in progress.');
-        return;
-      }
-      if (room.status === 'VERDICT' || room.status !== 'LOBBY') {
-        showJoinError('Room already started and has already finished.');
-        return;
-      }
+      local.joinInFlight = true;
+      triggerTapFeedback();
+      setBtnBusy('joinRoomBtn', true, 'Joining...');
+      try {
+        await ensureBackendReady();
+        // Standard Room Join with Late-Joiner Block
+        const room = await readRoom(code);
+        if (!room) {
+          showJoinError(`Room "${code}" not found. Check the Room ID and try again.`);
+          return;
+        }
+        if (room.status === 'CLOSED') {
+          showJoinError('This room was closed by the host.');
+          return;
+        }
+        if (room.status === 'AUCTION') {
+          showJoinError('Room already started — you cannot join an auction that is already in progress.');
+          return;
+        }
+        if (room.status === 'VERDICT' || room.status !== 'LOBBY') {
+          showJoinError('Room already started and has already finished.');
+          return;
+        }
 
-      document.getElementById('roomClosedBanner')?.classList.add('hidden');
-      const players = [...(room.players || [])];
-      if (!players.some(p => p.uid === currentUser.uid)) {
-        players.push({ uid: currentUser.uid, name: local.playerName });
+        document.getElementById('roomClosedBanner')?.classList.add('hidden');
+        const players = [...(room.players || [])];
+        if (!players.some(p => p.uid === currentUser.uid)) {
+          players.push({ uid: currentUser.uid, name: local.playerName });
+        }
+        await patchRoom(code, {
+          players,
+          logs: [{ text: `🎟️ ${local.playerName} joined the lobby`, type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+        });
+        subscribeToRoom(code);
+      } catch (err) {
+        console.error('Join room error:', err);
+        showJoinError('Failed to join room. Check connection and try again.');
+      } finally {
+        local.joinInFlight = false;
+        setBtnBusy('joinRoomBtn', false);
       }
-      await patchRoom(code, {
-        players,
-        logs: [{ text: `🎟️ ${local.playerName} joined the lobby`, type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
-      });
-      subscribeToRoom(code);
     };
 
     function isVerifiedRoomHost(room = local.roomData) {
@@ -3189,6 +3284,7 @@
     }
 
     window.hostSelectUniverse = async (universeId) => {
+      triggerTapFeedback();
       if (!local.roomId || !local.roomData) {
         local.draftRules = { ...local.draftRules, universeId };
         renderCreateRoomSetup();
@@ -3196,6 +3292,8 @@
       }
       if (!isHost()) return;
       const updatedRules = { ...local.roomData.rules, universeId };
+      // Instant optimistic selection highlight before Firestore echo
+      renderUniverseAndRules(updatedRules, true);
       await patchRoom(local.roomId, { rules: updatedRules });
     };
 
@@ -3268,8 +3366,11 @@
     };
 
     window.claimTeamSlot = async (teamId, claim) => {
-      if (!local.roomData || local.roomData.isAIHost) return;
-      const teams = local.roomData.teams.map(t => {
+      if (!local.roomData || local.roomData.isAIHost || local.slotClaimInFlight) return;
+      local.slotClaimInFlight = true;
+      triggerTapFeedback();
+      const prevRoom = local.roomData;
+      const teams = prevRoom.teams.map(t => {
         if (claim && t.captainUid === currentUser.uid) {
           return { ...t, captainUid: null, captainName: null, isAI: false };
         }
@@ -3283,11 +3384,21 @@
         }
         return t;
       });
-      await patchRoom(local.roomId, { teams });
+      // Instant optimistic slot update
+      renderLobby({ ...prevRoom, teams });
+      try {
+        await patchRoom(local.roomId, { teams });
+      } catch (err) {
+        renderLobby(prevRoom);
+        showToast('Could not update team slot. Please retry.', 'error');
+      } finally {
+        local.slotClaimInFlight = false;
+      }
     };
 
     window.fillRemainingSlotsWithAI = async () => {
       if (!isHost() || !local.roomData) return;
+      triggerTapFeedback();
       let filled = 0;
       const teams = local.roomData.teams.map((t, idx) => {
         if (!t.captainUid && !t.isAI) {
@@ -3302,24 +3413,32 @@
         return t;
       });
       if (!filled) return;
-      await patchRoom(local.roomId, {
-        teams,
-        logs: [
-          { text: `🤖 ${local.playerName} filled ${filled} remaining slot${filled > 1 ? 's' : ''} with AI Bots.`, type: 'info', time: nowTime() },
-          ...(local.roomData.logs || []),
-        ].slice(0, 40),
-      });
-      showToast(`Filled ${filled} remaining slot${filled > 1 ? 's' : ''} with AI Bots!`, 'success');
+      setBtnBusy('fillRemainingAIBtn', true, 'Adding AI Bots...');
+      try {
+        await patchRoom(local.roomId, {
+          teams,
+          logs: [
+            { text: `🤖 ${local.playerName} filled ${filled} remaining slot${filled > 1 ? 's' : ''} with AI Bots.`, type: 'info', time: nowTime() },
+            ...(local.roomData.logs || []),
+          ].slice(0, 40),
+        });
+        showToast(`Filled ${filled} remaining slot${filled > 1 ? 's' : ''} with AI Bots!`, 'success');
+      } finally {
+        setBtnBusy('fillRemainingAIBtn', false);
+      }
     };
 
     window.removeAISlot = async (teamId) => {
       if (!isHost() || !local.roomData) return;
-      const teams = local.roomData.teams.map(t => {
+      triggerTapFeedback();
+      const prevRoom = local.roomData;
+      const teams = prevRoom.teams.map(t => {
         if (t.id === teamId && !t.captainUid && t.isAI) {
           return { ...t, captainUid: null, captainName: null, isAI: false };
         }
         return t;
       });
+      renderLobby({ ...prevRoom, teams });
       await patchRoom(local.roomId, { teams });
     };
 
@@ -3396,7 +3515,13 @@
         showToast('Wait for players to join or click "Fill Remaining Slots with AI Bots" first!', 'error');
         return;
       }
-      await startAuctionInternal(local.roomData);
+      triggerTapFeedback();
+      setBtnBusy('hostStartAuctionBtn', true, 'Starting Auction...');
+      try {
+        await startAuctionInternal(local.roomData);
+      } finally {
+        setBtnBusy('hostStartAuctionBtn', false);
+      }
     };
 
     // -------------------------------------------------------------------------
@@ -3832,7 +3957,7 @@
     }
 
     window.placeHumanBid = async (steps = 1) => {
-      if (local.bidInFlight) return;
+      if (local.bidInFlight || local.passInFlight) return;
       const snapshot = local.roomData;
       if (!snapshot || snapshot.status !== 'AUCTION' || snapshot.auction.phase !== 'BIDDING' || snapshot.auction.isPaused) return;
       const myTeamSnap = snapshot.teams.find(t => t.captainUid === currentUser.uid);
@@ -3850,6 +3975,16 @@
       }
 
       local.bidInFlight = true;
+      triggerTapFeedback();
+      const b1 = document.getElementById('bidStep1Btn');
+      const b2 = document.getElementById('bidStep2Btn');
+      const pBtn = document.getElementById('passLotBtn');
+      const activeBtn = steps === 2 ? b2 : b1;
+      if (b1) b1.disabled = true;
+      if (b2) b2.disabled = true;
+      if (pBtn) pBtn.disabled = true;
+      if (activeBtn) activeBtn.textContent = 'Bidding...';
+
       try {
         const res = await mutateRoom(local.roomId, (room) => {
           if (!isLotBiddingOpen(room, expectedSerial)) return { reason: 'lot_closed' };
@@ -3898,47 +4033,70 @@
         }
       } finally {
         local.bidInFlight = false;
+        if (local.roomData && local.roomData.status === 'AUCTION') {
+          renderAuction(local.roomData);
+        }
       }
     };
 
     window.passCurrentLot = async () => {
+      if (local.passInFlight || local.bidInFlight) return;
       const snapshot = local.roomData;
       if (!snapshot || snapshot.status !== 'AUCTION' || snapshot.auction.phase !== 'BIDDING' || snapshot.auction.isPaused) return;
       const expectedSerial = snapshot.auction.activeSerial;
 
-      const res = await mutateRoom(local.roomId, (room) => {
-        if (!isLotBiddingOpen(room, expectedSerial)) return { reason: 'lot_closed' };
-        const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
-        if (!myTeam || room.auction.highestBidderId === myTeam.id) return { reason: 'cannot_pass' };
-        const passed = new Set(room.auction.passedTeamIds || []);
-        if (passed.has(myTeam.id)) return { reason: 'already_passed' };
-        passed.add(myTeam.id);
+      local.passInFlight = true;
+      triggerTapFeedback();
+      const b1 = document.getElementById('bidStep1Btn');
+      const b2 = document.getElementById('bidStep2Btn');
+      const pBtn = document.getElementById('passLotBtn');
+      if (b1) b1.disabled = true;
+      if (b2) b2.disabled = true;
+      if (pBtn) {
+        pBtn.disabled = true;
+        pBtn.textContent = 'Passing...';
+      }
 
-        const passLog = { text: `⏭️ ${myTeam.name} passed on this lot`, type: 'info', time: nowTime() };
-        const updatedRoom = {
-          ...room,
-          auction: {
-            ...room.auction,
-            passedTeamIds: Array.from(passed),
-          },
-        };
+      try {
+        const res = await mutateRoom(local.roomId, (room) => {
+          if (!isLotBiddingOpen(room, expectedSerial)) return { reason: 'lot_closed' };
+          const myTeam = room.teams.find(t => t.captainUid === currentUser.uid);
+          if (!myTeam || room.auction.highestBidderId === myTeam.id) return { reason: 'cannot_pass' };
+          const passed = new Set(room.auction.passedTeamIds || []);
+          if (passed.has(myTeam.id)) return { reason: 'already_passed' };
+          passed.add(myTeam.id);
 
-        if (shouldAutoResolveFromPasses(updatedRoom)) {
-          return buildLotResolutionResult(updatedRoom, expectedSerial, [passLog]);
+          const passLog = { text: `⏭️ ${myTeam.name} passed on this lot`, type: 'info', time: nowTime() };
+          const updatedRoom = {
+            ...room,
+            auction: {
+              ...room.auction,
+              passedTeamIds: Array.from(passed),
+            },
+          };
+
+          if (shouldAutoResolveFromPasses(updatedRoom)) {
+            return buildLotResolutionResult(updatedRoom, expectedSerial, [passLog]);
+          }
+
+          return {
+            patch: {
+              auction: updatedRoom.auction,
+              logs: [passLog, ...(room.logs || [])].slice(0, 40),
+            },
+            meta: { resolved: false },
+          };
+        });
+
+        if (res.applied && res.data?.resolved) {
+          clearTimeout(local.aiTimeout);
+          playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
         }
-
-        return {
-          patch: {
-            auction: updatedRoom.auction,
-            logs: [passLog, ...(room.logs || [])].slice(0, 40),
-          },
-          meta: { resolved: false },
-        };
-      });
-
-      if (res.applied && res.data?.resolved) {
-        clearTimeout(local.aiTimeout);
-        playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
+      } finally {
+        local.passInFlight = false;
+        if (local.roomData && local.roomData.status === 'AUCTION') {
+          renderAuction(local.roomData);
+        }
       }
     };
 
@@ -4258,27 +4416,36 @@
     // -------------------------------------------------------------------------
     window.hostTogglePause = async () => {
       if (!isHost() || !local.roomData || local.roomData.status !== 'AUCTION') return;
-      const auction = local.roomData.auction;
-      if (!auction.isPaused) {
-        const targetEnd = auction.phase === 'RESULT' ? auction.transitionEndsAt : auction.timerEndsAt;
-        const rem = Math.max(500, targetEnd - Date.now());
-        await patchRoom(local.roomId, {
-          auction: { ...auction, isPaused: true, pausedRemainingMs: rem },
-          logs: [{ text: '⏸ Host paused the auction.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
-        });
-      } else {
-        const rem = auction.pausedRemainingMs || room.rules.timerSeconds * 1000;
-        const updatedAuction = {
-          ...auction,
-          isPaused: false,
-          pausedRemainingMs: 0,
-          timerEndsAt: auction.phase === 'BIDDING' ? Date.now() + rem : auction.timerEndsAt,
-          transitionEndsAt: auction.phase === 'RESULT' ? Date.now() + rem : auction.transitionEndsAt,
-        };
-        await patchRoom(local.roomId, {
-          auction: updatedAuction,
-          logs: [{ text: '▶ Host resumed the auction.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
-        });
+      triggerTapFeedback();
+      setBtnBusy('hostPauseResumeBtn', true, 'Updating...');
+      try {
+        const auction = local.roomData.auction;
+        if (!auction.isPaused) {
+          const targetEnd = auction.phase === 'RESULT' ? auction.transitionEndsAt : auction.timerEndsAt;
+          const rem = Math.max(500, targetEnd - Date.now());
+          await patchRoom(local.roomId, {
+            auction: { ...auction, isPaused: true, pausedRemainingMs: rem },
+            logs: [{ text: '⏸ Host paused the auction.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
+          });
+        } else {
+          const rem = auction.pausedRemainingMs || local.roomData.rules.timerSeconds * 1000;
+          const updatedAuction = {
+            ...auction,
+            isPaused: false,
+            pausedRemainingMs: 0,
+            timerEndsAt: auction.phase === 'BIDDING' ? Date.now() + rem : auction.timerEndsAt,
+            transitionEndsAt: auction.phase === 'RESULT' ? Date.now() + rem : auction.transitionEndsAt,
+          };
+          await patchRoom(local.roomId, {
+            auction: updatedAuction,
+            logs: [{ text: '▶ Host resumed the auction.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
+          });
+        }
+      } finally {
+        setBtnBusy('hostPauseResumeBtn', false);
+        if (local.roomData && local.roomData.status === 'AUCTION') {
+          renderAuction(local.roomData);
+        }
       }
     };
 
@@ -4445,30 +4612,36 @@
 
     window.hostBackToLobby = async () => {
       if (!isHost() || !local.roomData) return;
-      const room = local.roomData;
-      const resetTeams = room.teams.map(t => ({
-        ...t,
-        budgetHalf: room.rules.budgetHalf,
-        roster: [],
-      }));
-      await patchRoom(local.roomId, {
-        status: 'LOBBY',
-        teams: resetTeams,
-        pool: [],
-        auction: {
-          activeSerial: null,
-          phase: 'BIDDING',
-          currentBidHalf: 0,
-          highestBidderId: null,
-          passedTeamIds: [],
-          timerEndsAt: 0,
-          transitionEndsAt: 0,
-          isPaused: false,
-          pausedRemainingMs: 0,
-          lastResult: null,
-        },
-        logs: [{ text: '🔄 Host returned room to Lobby for a new match.', type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
-      });
+      triggerTapFeedback();
+      setBtnBusy('hostBackLobbyBtn', true, 'Returning...');
+      try {
+        const room = local.roomData;
+        const resetTeams = room.teams.map(t => ({
+          ...t,
+          budgetHalf: room.rules.budgetHalf,
+          roster: [],
+        }));
+        await patchRoom(local.roomId, {
+          status: 'LOBBY',
+          teams: resetTeams,
+          pool: [],
+          auction: {
+            activeSerial: null,
+            phase: 'BIDDING',
+            currentBidHalf: 0,
+            highestBidderId: null,
+            passedTeamIds: [],
+            timerEndsAt: 0,
+            transitionEndsAt: 0,
+            isPaused: false,
+            pausedRemainingMs: 0,
+            lastResult: null,
+          },
+          logs: [{ text: '🔄 Host returned room to Lobby for a new match.', type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+        });
+      } finally {
+        setBtnBusy('hostBackLobbyBtn', false);
+      }
     };
 
     // -------------------------------------------------------------------------
