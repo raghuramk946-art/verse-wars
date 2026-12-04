@@ -2163,6 +2163,7 @@
       aiLobbySecondsLeft: 5,
       lastRevealedSerial: null,
       lastWholeSecond: 10,
+      failoverGraceMs: 850 + Math.floor(Math.random() * 550),
       hostResolving: false,
       bidInFlight: false,
       passInFlight: false,
@@ -3663,6 +3664,7 @@
 
           btn1.textContent = `Bid ${formatRupees(step1Target)}`;
           btn2.textContent = `Bid ${formatRupees(step2Target)}`;
+          passBtn.textContent = 'Pass';
 
           if (!myTeam) {
             document.getElementById('myTeamStatusLine').textContent = 'Spectating (No team claimed)';
@@ -3748,9 +3750,9 @@
         </div>
       `).join('');
 
-      // Start synced countdown loop & AI scheduler
+      // Start synced countdown loop & AI scheduler (with automatic non-host failover if host disconnects)
       startTimerLoop();
-      if (isRoomController(room) && !auction.isPaused && auction.phase === 'BIDDING') {
+      if (!auction.isPaused && auction.phase === 'BIDDING') {
         scheduleHostAIBid(room);
       } else {
         clearTimeout(local.aiTimeout);
@@ -3765,6 +3767,11 @@
         cancelAnimationFrame(local.timerRAF);
         local.timerRAF = null;
       }
+    }
+
+    function canRunFailoverAction(room, targetTimestampMs) {
+      if (isRoomController(room)) return true;
+      return (Date.now() - targetTimestampMs) >= local.failoverGraceMs;
     }
 
     function startTimerLoop() {
@@ -3782,16 +3789,18 @@
           if (nextEl) nextEl.textContent = `Next lot starting in ${(remaining / 1000).toFixed(1)}s...`;
 
           if (!auction.isPaused && remaining <= 0) {
-            if (isRoomController(room) && !local.hostResolving) {
-              hostAdvanceToNextLot().then((applied) => {
-                if (!applied && local.roomData?.status === 'AUCTION') {
-                  setTimeout(() => {
-                    if (local.roomData?.status === 'AUCTION' && !local.timerRAF) startTimerLoop();
-                  }, 250);
-                }
-              });
+            if (canRunFailoverAction(room, auction.transitionEndsAt)) {
+              if (!local.hostResolving) {
+                hostAdvanceToNextLot().then((applied) => {
+                  if (!applied && local.roomData?.status === 'AUCTION') {
+                    setTimeout(() => {
+                      if (local.roomData?.status === 'AUCTION' && !local.timerRAF) startTimerLoop();
+                    }, 250);
+                  }
+                });
+              }
+              return;
             }
-            return;
           }
           local.timerRAF = requestAnimationFrame(tick);
           return;
@@ -3822,22 +3831,38 @@
         }
 
         if (!auction.isPaused && remaining <= 0) {
-          if (isRoomController(room) && !local.hostResolving) {
-            window.hostResolveAuction().then((applied) => {
-              if (!applied && local.roomData?.status === 'AUCTION') {
-                setTimeout(() => {
-                  if (local.roomData?.status === 'AUCTION' && !local.timerRAF) startTimerLoop();
-                }, 250);
-              }
-            });
+          if (canRunFailoverAction(room, auction.timerEndsAt)) {
+            if (!local.hostResolving) {
+              window.hostResolveAuction().then((applied) => {
+                if (!applied && local.roomData?.status === 'AUCTION') {
+                  setTimeout(() => {
+                    if (local.roomData?.status === 'AUCTION' && !local.timerRAF) startTimerLoop();
+                  }, 250);
+                }
+              });
+            }
+            return;
           }
-          return;
         }
 
         local.timerRAF = requestAnimationFrame(tick);
       };
       local.timerRAF = requestAnimationFrame(tick);
     }
+
+    function resumeLiveAuctionLoopIfNeeded() {
+      const room = local.roomData;
+      if (!room || room.status !== 'AUCTION' || room.auction?.isPaused) return;
+      startTimerLoop();
+      if (room.auction.phase === 'BIDDING') {
+        scheduleHostAIBid(room);
+      }
+    }
+
+    window.addEventListener('online', resumeLiveAuctionLoopIfNeeded);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) resumeLiveAuctionLoopIfNeeded();
+    });
 
     function isLotBiddingOpen(room, expectedSerial) {
       if (!room || room.status !== 'AUCTION') return false;
@@ -4054,7 +4079,7 @@
       if (b2) b2.disabled = true;
       if (pBtn) {
         pBtn.disabled = true;
-        pBtn.textContent = 'Passing...';
+        pBtn.textContent = 'Pass';
       }
 
       try {
@@ -4102,15 +4127,22 @@
 
     function scheduleHostAIBid(room) {
       clearTimeout(local.aiTimeout);
-      if (!isRoomController(room) || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
+      if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
+      if (!(room.teams || []).some(t => t.isAI)) return;
 
       const expectedSerial = room.auction.activeSerial;
       const expectedBidHalf = room.auction.currentBidHalf || 0;
-      const delay = 1300 + Math.floor(Math.random() * 1400);
+      const isController = isRoomController(room);
+      const timerMs = (room.rules?.timerSeconds || 10) * 1000;
+      const fallbackBase = Math.min(3200, Math.max(2200, Math.round(timerMs * 0.45)));
+      const delay = isController
+        ? 1300 + Math.floor(Math.random() * 1400)
+        : fallbackBase + Math.floor(Math.random() * 1000);
 
       local.aiTimeout = setTimeout(async () => {
         const res = await mutateRoom(local.roomId, (latest) => {
           if (!isLotBiddingOpen(latest, expectedSerial)) return { reason: 'lot_closed' };
+          if (Date.now() >= latest.auction.timerEndsAt) return { reason: 'timer_expired' };
           if ((latest.auction.currentBidHalf || 0) !== expectedBidHalf) return { reason: 'stale_bid' };
           const activeItem = latest.pool.find(p => p.serial === expectedSerial);
           if (!activeItem) return { reason: 'missing_lot' };
@@ -4208,9 +4240,10 @@
     }
 
     window.hostResolveAuction = async () => {
-      if (!isRoomController() || !local.roomData || local.hostResolving) return false;
+      if (!local.roomData || local.hostResolving) return false;
       const snap = local.roomData;
-      if (snap.auction.activeSerial === null || snap.auction.phase !== 'BIDDING') return false;
+      if (snap.auction.activeSerial === null || snap.auction.phase !== 'BIDDING' || snap.auction.isPaused) return false;
+      if (!canRunFailoverAction(snap, snap.auction.timerEndsAt) && !shouldAutoResolveFromPasses(snap)) return false;
 
       local.hostResolving = true;
       clearTimeout(local.aiTimeout);
@@ -4325,9 +4358,10 @@
     }
 
     async function hostAdvanceToNextLot() {
-      if (!isRoomController() || !local.roomData || local.hostResolving) return false;
+      if (!local.roomData || local.hostResolving) return false;
       const snap = local.roomData;
-      if (snap.auction.phase !== 'RESULT' || snap.auction.isPaused) return false;
+      if (snap.status !== 'AUCTION' || snap.auction.phase !== 'RESULT' || snap.auction.isPaused) return false;
+      if (!canRunFailoverAction(snap, snap.auction.transitionEndsAt)) return false;
 
       local.hostResolving = true;
       try {
