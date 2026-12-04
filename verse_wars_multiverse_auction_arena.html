@@ -2170,6 +2170,7 @@
       effectiveTransitionEndsAt: 0,
       phaseTimeout: null,
       auctionWatchdog: null,
+      aiScheduledSig: '',
       failoverCooldownUntil: 0,
       permissionErrorNotified: false,
       hostResolving: false,
@@ -3779,13 +3780,19 @@
       if (!auction.isPaused && auction.phase === 'BIDDING') {
         scheduleHostAIBid(room);
       } else {
-        clearTimeout(local.aiTimeout);
+        clearScheduledAIBid();
       }
     }
 
     // -------------------------------------------------------------------------
     // 11. COUNTDOWN TIMER LOOP & RESOLUTION ENGINE
     // -------------------------------------------------------------------------
+    function clearScheduledAIBid() {
+      clearTimeout(local.aiTimeout);
+      local.aiTimeout = null;
+      local.aiScheduledSig = '';
+    }
+
     function stopTimerLoop() {
       if (local.timerRAF) {
         cancelAnimationFrame(local.timerRAF);
@@ -3795,7 +3802,7 @@
 
     function stopAllAuctionTimers() {
       stopTimerLoop();
-      clearTimeout(local.aiTimeout);
+      clearScheduledAIBid();
       clearTimeout(local.phaseTimeout);
       local.phaseTimeout = null;
       if (local.auctionWatchdog) {
@@ -3809,9 +3816,11 @@
     }
 
     function canRunFailoverAction(room, targetTimestampMs) {
-      if (Date.now() < (local.failoverCooldownUntil || 0)) return false;
+      const now = Date.now();
+      if (now < (local.failoverCooldownUntil || 0)) return false;
+      if (now < (targetTimestampMs || 0)) return false;
       if (isRoomController(room)) return true;
-      return (Date.now() - targetTimestampMs) >= local.failoverGraceMs;
+      return (now - targetTimestampMs) >= local.failoverGraceMs;
     }
 
     function handleFailoverError(err, context) {
@@ -4160,7 +4169,7 @@
 
         if (res.applied) {
           if (res.data.resolved) {
-            clearTimeout(local.aiTimeout);
+            clearScheduledAIBid();
             playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
           } else {
             playTone(740, 0.1, 'triangle', 0.14);
@@ -4227,7 +4236,7 @@
         });
 
         if (res.applied && res.data?.resolved) {
-          clearTimeout(local.aiTimeout);
+          clearScheduledAIBid();
           playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
         }
       } finally {
@@ -4239,12 +4248,26 @@
     };
 
     function scheduleHostAIBid(room) {
-      clearTimeout(local.aiTimeout);
-      if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) return;
-      if (!(room.teams || []).some(t => t.isAI)) return;
+      if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) {
+        clearScheduledAIBid();
+        return;
+      }
+      if (!(room.teams || []).some(t => t.isAI)) {
+        clearScheduledAIBid();
+        return;
+      }
 
       const expectedSerial = room.auction.activeSerial;
       const expectedBidHalf = room.auction.currentBidHalf || 0;
+      const passedKey = (room.auction.passedTeamIds || []).join(',');
+      const aiSig = `${expectedSerial}|${expectedBidHalf}|${passedKey}`;
+      if (local.aiTimeout && local.aiScheduledSig === aiSig) {
+        return;
+      }
+
+      clearScheduledAIBid();
+      local.aiScheduledSig = aiSig;
+
       const isController = isRoomController(room);
       const timerMs = (room.rules?.timerSeconds || 10) * 1000;
       const fallbackBase = Math.min(3200, Math.max(2200, Math.round(timerMs * 0.45)));
@@ -4253,102 +4276,108 @@
         : fallbackBase + Math.floor(Math.random() * 1000);
 
       local.aiTimeout = setTimeout(async () => {
-        const res = await mutateRoom(local.roomId, (latest) => {
-          if (!isLotBiddingOpen(latest, expectedSerial)) return { reason: 'lot_closed' };
-          const effectiveEnd = Math.max(latest.auction.timerEndsAt || 0, local.effectiveTimerEndsAt || 0);
-          if (Date.now() >= effectiveEnd) return { reason: 'timer_expired' };
-          if ((latest.auction.currentBidHalf || 0) !== expectedBidHalf) return { reason: 'stale_bid' };
-          const activeItem = latest.pool.find(p => p.serial === expectedSerial);
-          if (!activeItem) return { reason: 'missing_lot' };
+        local.aiTimeout = null;
+        local.aiScheduledSig = '';
+        try {
+          const res = await mutateRoom(local.roomId, (latest) => {
+            if (!isLotBiddingOpen(latest, expectedSerial)) return { reason: 'lot_closed' };
+            const effectiveEnd = Math.max(latest.auction.timerEndsAt || 0, local.effectiveTimerEndsAt || 0);
+            if (Date.now() >= effectiveEnd) return { reason: 'timer_expired' };
+            if ((latest.auction.currentBidHalf || 0) !== expectedBidHalf) return { reason: 'stale_bid' };
+            const activeItem = latest.pool.find(p => p.serial === expectedSerial);
+            if (!activeItem) return { reason: 'missing_lot' };
 
-          const stepHalf = latest.rules.bidStepHalf;
-          const nextBidHalf = expectedBidHalf > 0 ? expectedBidHalf + stepHalf : stepHalf;
+            const stepHalf = latest.rules.bidStepHalf;
+            const nextBidHalf = expectedBidHalf > 0 ? expectedBidHalf + stepHalf : stepHalf;
 
-          // Do not peek at blind lot stats while bidding; gamble on opening blind bids ~50% of the time
-          const isBlindLot = Boolean(activeItem.isBlind);
-          const skipBlindOpening = isBlindLot && expectedBidHalf === 0 && Math.random() < 0.5;
-          const charOvr = isBlindLot ? 80 : activeItem.char.ovr;
-          const maxWillingHalf = Math.max(
-            stepHalf,
-            Math.round(((charOvr - 68) / 32) * latest.rules.budgetHalf * 0.52)
-          );
-
-          const eligibleBots = skipBlindOpening ? [] : latest.teams.filter(t => {
-            if (!t.isAI) return false;
-            if (t.roster.length >= latest.rules.squadSize) return false;
-            if (latest.auction.highestBidderId === t.id) return false;
-            if ((latest.auction.passedTeamIds || []).includes(t.id)) return false;
-            if (t.budgetHalf < nextBidHalf) return false;
-            return nextBidHalf <= Math.min(t.budgetHalf, maxWillingHalf);
-          });
-
-          if (!eligibleBots.length) {
-            const passed = new Set(latest.auction.passedTeamIds || []);
-            const newlyPassingBots = latest.teams.filter(t =>
-              t.isAI &&
-              t.roster.length < latest.rules.squadSize &&
-              latest.auction.highestBidderId !== t.id &&
-              !passed.has(t.id)
+            // Do not peek at blind lot stats while bidding; gamble on opening blind bids ~50% of the time
+            const isBlindLot = Boolean(activeItem.isBlind);
+            const skipBlindOpening = isBlindLot && expectedBidHalf === 0 && Math.random() < 0.5;
+            const charOvr = isBlindLot ? 80 : activeItem.char.ovr;
+            const maxWillingHalf = Math.max(
+              stepHalf,
+              Math.round(((charOvr - 68) / 32) * latest.rules.budgetHalf * 0.52)
             );
-            if (!newlyPassingBots.length) return { reason: 'no_eligible_bots' };
 
-            newlyPassingBots.forEach(b => passed.add(b.id));
-            const passNames = newlyPassingBots.map(b => b.name).join(', ');
-            const aiPassLog = { text: `⏭️ ${passNames} passed on this lot`, type: 'info', time: nowTime() };
+            const eligibleBots = skipBlindOpening ? [] : latest.teams.filter(t => {
+              if (!t.isAI) return false;
+              if (t.roster.length >= latest.rules.squadSize) return false;
+              if (latest.auction.highestBidderId === t.id) return false;
+              if ((latest.auction.passedTeamIds || []).includes(t.id)) return false;
+              if (t.budgetHalf < nextBidHalf) return false;
+              return nextBidHalf <= Math.min(t.budgetHalf, maxWillingHalf);
+            });
+
+            if (!eligibleBots.length) {
+              const passed = new Set(latest.auction.passedTeamIds || []);
+              const newlyPassingBots = latest.teams.filter(t =>
+                t.isAI &&
+                t.roster.length < latest.rules.squadSize &&
+                latest.auction.highestBidderId !== t.id &&
+                !passed.has(t.id)
+              );
+              if (!newlyPassingBots.length) return { reason: 'no_eligible_bots' };
+
+              newlyPassingBots.forEach(b => passed.add(b.id));
+              const passNames = newlyPassingBots.map(b => b.name).join(', ');
+              const aiPassLog = { text: `⏭️ ${passNames} passed on this lot`, type: 'info', time: nowTime() };
+              const updatedRoom = {
+                ...latest,
+                auction: {
+                  ...latest.auction,
+                  passedTeamIds: Array.from(passed),
+                },
+              };
+
+              if (shouldAutoResolveFromPasses(updatedRoom)) {
+                return buildLotResolutionResult(updatedRoom, expectedSerial, [aiPassLog]);
+              }
+
+              return {
+                patch: {
+                  auction: updatedRoom.auction,
+                  logs: [aiPassLog, ...(latest.logs || [])].slice(0, 40),
+                },
+                meta: { resolved: false, aiPassed: true, timerSeconds: latest.rules.timerSeconds },
+              };
+            }
+
+            const bot = eligibleBots[Math.floor(Math.random() * eligibleBots.length)];
+            const timerEndsAt = Date.now() + latest.rules.timerSeconds * 1000;
+            const botBidLog = { text: `🤖 ${bot.name} (${bot.captainName}) bid ${formatRupees(nextBidHalf)}`, type: 'bid', time: nowTime() };
             const updatedRoom = {
               ...latest,
               auction: {
                 ...latest.auction,
-                passedTeamIds: Array.from(passed),
+                currentBidHalf: nextBidHalf,
+                highestBidderId: bot.id,
+                timerEndsAt,
               },
             };
 
             if (shouldAutoResolveFromPasses(updatedRoom)) {
-              return buildLotResolutionResult(updatedRoom, expectedSerial, [aiPassLog]);
+              return buildLotResolutionResult(updatedRoom, expectedSerial, [botBidLog]);
             }
 
             return {
               patch: {
                 auction: updatedRoom.auction,
-                logs: [aiPassLog, ...(latest.logs || [])].slice(0, 40),
+                logs: [botBidLog, ...(latest.logs || [])].slice(0, 40),
               },
-              meta: { resolved: false, aiPassed: true, timerSeconds: latest.rules.timerSeconds },
+              meta: { timerSeconds: latest.rules.timerSeconds, resolved: false },
             };
+          });
+
+          if (res.applied) {
+            if (res.data?.resolved) {
+              playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
+            } else if (!res.data?.aiPassed) {
+              playTone(660, 0.09, 'sine', 0.1);
+              local.lastWholeSecond = res.data.timerSeconds;
+            }
           }
-
-          const bot = eligibleBots[Math.floor(Math.random() * eligibleBots.length)];
-          const timerEndsAt = Date.now() + latest.rules.timerSeconds * 1000;
-          const botBidLog = { text: `🤖 ${bot.name} (${bot.captainName}) bid ${formatRupees(nextBidHalf)}`, type: 'bid', time: nowTime() };
-          const updatedRoom = {
-            ...latest,
-            auction: {
-              ...latest.auction,
-              currentBidHalf: nextBidHalf,
-              highestBidderId: bot.id,
-              timerEndsAt,
-            },
-          };
-
-          if (shouldAutoResolveFromPasses(updatedRoom)) {
-            return buildLotResolutionResult(updatedRoom, expectedSerial, [botBidLog]);
-          }
-
-          return {
-            patch: {
-              auction: updatedRoom.auction,
-              logs: [botBidLog, ...(latest.logs || [])].slice(0, 40),
-            },
-            meta: { timerSeconds: latest.rules.timerSeconds, resolved: false },
-          };
-        });
-
-        if (res.applied) {
-          if (res.data?.resolved) {
-            playTone(res.data.sold ? 880 : 320, 0.22, 'triangle', 0.14);
-          } else if (!res.data?.aiPassed) {
-            playTone(660, 0.09, 'sine', 0.1);
-            local.lastWholeSecond = res.data.timerSeconds;
-          }
+        } catch (err) {
+          console.error('[VW] AI bid scheduler error:', err);
         }
       }, delay);
     }
@@ -4361,7 +4390,7 @@
       if (!canRunFailoverAction(snap, targetTimerEnd) && !shouldAutoResolveFromPasses(snap)) return false;
 
       local.hostResolving = true;
-      clearTimeout(local.aiTimeout);
+      clearScheduledAIBid();
 
       try {
         const expectedSerial = snap.auction.activeSerial;
