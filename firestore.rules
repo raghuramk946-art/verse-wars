@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // VERSE WARS — Firestore Security Rules (Project: verse-wars-68874)
+    // Protects /rooms/{roomId} against unauthorized room closure, rule edits,
+    // scraping, and out-of-phase state tampering while preserving all existing
+    // lobby, live bidding, pass-resolution, and verdict workflows.
+    // -------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidStatus(status) {
+      return status in ['LOBBY', 'AUCTION', 'VERDICT', 'CLOSED'];
+    }
+
+    function isRoomHost() {
+      return isSignedIn()
+        && resource.data.hostUid is string
+        && resource.data.hostUid == request.auth.uid;
+    }
+
+    function immutableRoomIdentityPreserved() {
+      return request.resource.data.roomId == resource.data.roomId
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.hostName == resource.data.hostName
+        && request.resource.data.isAIHost == resource.data.isAIHost
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    function hostUpdateAllowed() {
+      return isRoomHost()
+        && isValidStatus(request.resource.data.status)
+        && request.resource.data.rules is map
+        && request.resource.data.players is list
+        && request.resource.data.teams is list
+        && request.resource.data.pool is list
+        && request.resource.data.auction is map
+        && request.resource.data.logs is list
+        && (
+          request.resource.data.status != 'CLOSED'
+          || request.resource.data.closedByUid == request.auth.uid
+        );
+    }
+
+    function participantLobbyUpdateAllowed() {
+      return resource.data.status == 'LOBBY'
+        && request.resource.data.status == 'LOBBY'
+        && request.resource.data.rules == resource.data.rules
+        && request.resource.data.pool == resource.data.pool
+        && request.resource.data.auction == resource.data.auction
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['players', 'teams', 'logs'])
+        && request.resource.data.players is list
+        && request.resource.data.teams is list
+        && request.resource.data.teams.size() == resource.data.teams.size()
+        && request.resource.data.logs is list;
+    }
+
+    function participantAuctionUpdateAllowed() {
+      return resource.data.status == 'AUCTION'
+        && request.resource.data.status == 'AUCTION'
+        && request.resource.data.rules == resource.data.rules
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['players', 'teams', 'pool', 'auction', 'logs'])
+        && request.resource.data.players is list
+        && request.resource.data.teams is list
+        && request.resource.data.teams.size() == resource.data.teams.size()
+        && request.resource.data.pool is list
+        && request.resource.data.pool.size() == resource.data.pool.size()
+        && request.resource.data.auction is map
+        && request.resource.data.auction.isPaused == resource.data.auction.isPaused
+        && (
+          resource.data.auction.isPaused == false
+          || (
+            request.resource.data.auction == resource.data.auction
+            && request.resource.data.pool == resource.data.pool
+          )
+        )
+        && request.resource.data.auction.currentBidHalf >= resource.data.auction.currentBidHalf
+        && request.resource.data.logs is list;
+    }
+
+    function participantVerdictUpdateAllowed() {
+      return resource.data.status == 'VERDICT'
+        && request.resource.data.status == 'VERDICT'
+        && request.resource.data.rules == resource.data.rules
+        && request.resource.data.pool == resource.data.pool
+        && request.resource.data.auction == resource.data.auction
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['players', 'teams', 'logs'])
+        && request.resource.data.players is list
+        && request.resource.data.teams is list
+        && request.resource.data.teams.size() == resource.data.teams.size()
+        && request.resource.data.logs is list;
+    }
+
+    match /rooms/{roomId} {
+      // Allow authenticated clients who know the exact Room ID to read or subscribe.
+      // Block collection listing so random users cannot scrape active room codes.
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      // Room creator must authenticate via Firebase Anonymous Auth, own hostUid,
+      // and initialize the room cleanly in LOBBY state.
+      allow create: if isSignedIn()
+        && roomId.size() >= 4
+        && roomId.size() <= 12
+        && request.resource.data.roomId == roomId
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.hostName is string
+        && request.resource.data.hostName.size() > 0
+        && request.resource.data.hostName.size() <= 30
+        && request.resource.data.isAIHost == false
+        && request.resource.data.status == 'LOBBY'
+        && request.resource.data.createdAt is number
+        && request.resource.data.rules is map
+        && request.resource.data.players is list
+        && request.resource.data.teams is list
+        && request.resource.data.pool is list
+        && request.resource.data.auction is map
+        && request.resource.data.logs is list;
+
+      // Closed rooms are immutable; active rooms permit only verified Host actions
+      // or tightly scoped participant lobby/bidding/pass/leave updates.
+      allow update: if isSignedIn()
+        && resource.data.status != 'CLOSED'
+        && immutableRoomIdentityPreserved()
+        && (
+          hostUpdateAllowed()
+          || participantLobbyUpdateAllowed()
+          || participantAuctionUpdateAllowed()
+          || participantVerdictUpdateAllowed()
+        );
+
+      // Preserve CLOSED rooms so connected participants receive host-closed notices.
+      allow delete: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
