@@ -21,13 +21,13 @@
             mono: ['"JetBrains Mono"', 'monospace'],
           },
           animation: {
-            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-            'pop-in': 'popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'pulse-fast': 'pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'pop-in': 'studioReveal 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards',
           },
           keyframes: {
-            popIn: {
-              '0%': { opacity: '0', transform: 'scale(0.92) translateY(8px)' },
-              '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+            studioReveal: {
+              '0%': { opacity: '0', transform: 'translateY(6px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
             },
           },
         },
@@ -35,21 +35,157 @@
     };
   </script>
   <style>
+    :root {
+      --vw-bg: #090A0D;
+      --vw-bg-subtle: #0D0F14;
+      --vw-surface: #12151C;
+      --vw-surface-elevated: #171B24;
+      --vw-surface-inset: #0B0D12;
+      --vw-border: rgba(255, 255, 255, 0.08);
+      --vw-border-strong: rgba(255, 255, 255, 0.14);
+      --vw-cyan: #22D3EE;
+      --vw-violet: #8B5CF6;
+      --vw-text: #F4F4F5;
+      --vw-muted: #A1A1AA;
+    }
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #07090f;
-      color: #f8fafc;
+      background-color: var(--vw-bg);
+      color: var(--vw-text);
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
     .font-display {
       font-family: 'Bebas Neue', sans-serif;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
     }
-    .glass-panel {
-      background: rgba(15, 23, 42, 0.78);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+    .font-mono, .vw-num {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Studio Layered Surface System */
+    .glass-panel,
+    .vw-surface {
+      background: linear-gradient(180deg, #141820 0%, #10131A 100%);
+      border: 1px solid var(--vw-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 14px 36px -18px rgba(0, 0, 0, 0.85);
+    }
+    .vw-surface-elevated {
+      background: linear-gradient(180deg, #181D27 0%, #131720 100%);
+      border: 1px solid var(--vw-border-strong);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 44px -18px rgba(0, 0, 0, 0.9);
+    }
+    .vw-surface-inset {
+      background: var(--vw-surface-inset);
+      border: 1px solid rgba(255, 255, 255, 0.065);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    /* Architectural Arena Backdrop Grid */
+    .vw-grid-overlay {
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 40%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 40%, transparent 100%);
+    }
+    /* Button System */
+    .vw-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease, opacity 0.16s ease, box-shadow 0.16s ease;
+    }
+    .vw-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .vw-btn:focus-visible,
+    .vw-input:focus-visible,
+    .vw-select:focus-visible {
+      outline: 2px solid rgba(34, 211, 238, 0.75);
+      outline-offset: 2px;
+    }
+    .vw-btn-primary {
+      background: #22D3EE;
+      color: #061318;
+      border: 1px solid rgba(165, 243, 252, 0.5);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 22px -10px rgba(34, 211, 238, 0.45);
+    }
+    .vw-btn-primary:hover:not(:disabled) {
+      background: #38E0F8;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px -10px rgba(34, 211, 238, 0.6);
+    }
+    .vw-btn-violet {
+      background: #7C3AED;
+      color: #FAFAFA;
+      border: 1px solid rgba(196, 181, 253, 0.3);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgba(124, 58, 237, 0.45);
+    }
+    .vw-btn-violet:hover:not(:disabled) {
+      background: #8B5CF6;
+    }
+    .vw-btn-emerald {
+      background: #10B981;
+      color: #041911;
+      border: 1px solid rgba(167, 243, 208, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -10px rgba(16, 185, 129, 0.45);
+    }
+    .vw-btn-emerald:hover:not(:disabled) {
+      background: #34D399;
+    }
+    .vw-btn-secondary {
+      background: #191D26;
+      color: #E4E4E7;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .vw-btn-secondary:hover:not(:disabled) {
+      background: #212632;
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+    .vw-btn-danger {
+      background: rgba(225, 29, 72, 0.14);
+      color: #FDA4AF;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+    }
+    .vw-btn-danger:hover:not(:disabled) {
+      background: rgba(225, 29, 72, 0.24);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #FFE4E6;
+    }
+    .vw-btn-danger-solid {
+      background: #DC2626;
+      color: #FFFFFF;
+      border: 1px solid rgba(254, 202, 202, 0.28);
+    }
+    .vw-btn-danger-solid:hover:not(:disabled) {
+      background: #EF4444;
+    }
+    .vw-btn-amber-solid {
+      background: #D97706;
+      color: #FFFFFF;
+      border: 1px solid rgba(253, 230, 138, 0.28);
+    }
+    .vw-btn-amber-solid:hover:not(:disabled) {
+      background: #F59E0B;
+    }
+    /* Form Controls */
+    .vw-input,
+    .vw-select {
+      background: #0B0D12;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      color: #F4F4F5;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+    .vw-input:focus,
+    .vw-select:focus {
+      border-color: rgba(34, 211, 238, 0.7);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12);
+      outline: none;
+    }
+    .vw-input::placeholder {
+      color: #71717A;
     }
     /* Custom thin scrollbar */
     ::-webkit-scrollbar {
@@ -57,56 +193,72 @@
       height: 6px;
     }
     ::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.5);
+      background: #0B0D12;
     }
     ::-webkit-scrollbar-thumb {
-      background: rgba(100, 116, 139, 0.45);
+      background: rgba(161, 161, 170, 0.28);
       border-radius: 9999px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: rgba(148, 163, 184, 0.7);
+      background: rgba(161, 161, 170, 0.5);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+<body class="min-h-screen flex flex-col bg-[#090A0D] text-zinc-100 selection:bg-cyan-400/25 selection:text-cyan-100">
 
-  <!-- Ambient Universe Glow Backdrop -->
-  <div id="ambientBackdrop" class="fixed inset-0 pointer-events-none -z-10 transition-all duration-700"
-       style="background: radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 45%), radial-gradient(circle at 80% 85%, rgba(139, 92, 246, 0.14), transparent 45%), #07090f;">
+  <!-- Architectural Studio Backdrop & Universe Spotlight -->
+  <div id="ambientBackdrop" class="fixed inset-0 pointer-events-none -z-20 transition-all duration-700"
+       style="background: radial-gradient(ellipse 65% 45% at 50% 0%, rgba(34, 211, 238, 0.07), transparent 65%), radial-gradient(ellipse 50% 40% at 85% 95%, rgba(139, 92, 246, 0.06), transparent 60%), #090A0D;">
   </div>
+  <div class="fixed inset-0 pointer-events-none -z-10 vw-grid-overlay"></div>
 
   <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-40 glass-panel border-b border-slate-800/80 px-4 py-3">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
-      <!-- Brand -->
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+  <header class="sticky top-0 z-40 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/[0.08] px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+      <!-- Studio Brand Lockup -->
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#141820] border border-white/[0.12] flex items-center justify-center shadow-inner relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent"></div>
+          <svg class="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
+            <polyline points="8.5 9.5 12 15.5 15.5 9.5" />
           </svg>
         </div>
         <div>
-          <h1 class="font-display text-2xl sm:text-3xl leading-none tracking-wider bg-gradient-to-r from-white via-cyan-200 to-violet-300 bg-clip-text text-transparent">
-            VERSE WARS
-          </h1>
-          <p class="text-[11px] text-slate-400 font-medium tracking-wide uppercase">Multiverse Squad Auction</p>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-2xl sm:text-[28px] leading-none tracking-wider text-zinc-50">
+              VERSE <span class="text-cyan-400">WARS</span>
+            </h1>
+            <span class="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] font-mono text-[9px] font-bold uppercase tracking-widest text-zinc-400">
+              ARENA
+            </span>
+          </div>
+          <p class="text-[10px] text-zinc-400 font-semibold tracking-[0.14em] uppercase mt-0.5">Multiverse Squad Auction</p>
         </div>
       </div>
 
       <!-- Right Status Badges & Controls -->
-      <div class="flex items-center gap-2 sm:gap-3">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
         <!-- Player Name Pill -->
-        <div id="headerPlayerBadge" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs font-semibold text-slate-200">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <div id="headerPlayerBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-lg bg-[#141820] border border-white/[0.1] text-xs font-semibold text-zinc-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
           <span id="headerPlayerName">Player</span>
         </div>
 
         <!-- Active Room ID Pill -->
         <button id="headerRoomBadge" onclick="copyRoomCode()" title="Click to copy Room ID"
-          class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-mono font-bold text-cyan-300 transition">
-          <span>ROOM:</span>
-          <span id="headerRoomCode">------</span>
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          class="hidden vw-btn items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-400/10 hover:bg-cyan-400/15 border border-cyan-400/35 text-xs font-mono font-bold text-cyan-300">
+          <span class="text-cyan-400/70">ROOM</span>
+          <span id="headerRoomCode" class="tracking-wider">------</span>
+          <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
           </svg>
@@ -114,18 +266,18 @@
 
         <!-- Sound Toggle -->
         <button id="soundToggleBtn" onclick="toggleSound()" title="Toggle Sound Effects"
-          class="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition">
+          class="vw-btn vw-btn-secondary p-2 rounded-lg text-zinc-300">
           <svg id="soundOnIcon" class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
           </svg>
-          <svg id="soundOffIcon" class="w-4 h-4 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg id="soundOffIcon" class="w-4 h-4 text-zinc-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
           </svg>
         </button>
 
         <!-- Leave Room Button -->
-        <button id="leaveRoomBtn" onclick="leaveRoomToWelcome()"
-          class="hidden px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-xs font-semibold text-rose-300 transition">
+        <button id="leaveRoomBtn" onclick="requestRoomExit()"
+          class="hidden vw-btn vw-btn-danger px-3 py-2 rounded-lg text-xs font-semibold">
           Leave
         </button>
       </div>
@@ -139,78 +291,149 @@
   <!-- SCREEN 1: WELCOME / NAME & CREATE OR JOIN ROOM                        -->
   <!-- ===================================================================== -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-10">
-    <section id="welcomeScreen" class="max-w-2xl mx-auto space-y-6 animate-pop-in">
-      <div class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-800">
-        <div class="text-center space-y-2 mb-6">
-          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-            12 Universes • 288 Characters • Live Auction
-          </span>
-          <h2 class="font-display text-4xl sm:text-5xl text-white">ENTER THE ARENA</h2>
-          <p class="text-sm text-slate-400">Draft your ultimate squad under budget before the countdown hits zero.</p>
+    <section id="welcomeScreen" class="max-w-3xl mx-auto space-y-5 animate-pop-in">
+      <!-- Room Closed Notification Banner (Shown to participants when host closes a room) -->
+      <div id="roomClosedBanner" class="hidden p-4 rounded-xl bg-rose-500/10 border border-rose-500/35 flex items-start justify-between gap-3 animate-pop-in">
+        <div class="space-y-0.5 text-xs">
+          <p class="font-mono font-bold text-rose-300 uppercase tracking-[0.12em]">Room Closed by Host</p>
+          <p id="roomClosedBannerText" class="text-rose-200/90">The host has closed the room. All participants were disconnected.</p>
+        </div>
+        <button type="button" onclick="document.getElementById('roomClosedBanner').classList.add('hidden')"
+          class="vw-btn px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-bold text-rose-200 shrink-0">
+          Dismiss
+        </button>
+      </div>
+
+      <div class="vw-surface-elevated rounded-2xl p-6 sm:p-8 relative overflow-hidden">
+        <!-- Subtle top architectural accent bar -->
+        <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400/80 via-white/20 to-violet-500/70"></div>
+
+        <!-- Arena Brand Header -->
+        <div class="text-center space-y-3 mb-7">
+          <div class="inline-flex items-center gap-2.5 px-3 py-1 rounded-md vw-surface-inset font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+            <span>12 Universes</span>
+            <span class="text-zinc-600">/</span>
+            <span>288 Fighters</span>
+            <span class="text-zinc-600">/</span>
+            <span class="text-cyan-400">Live Auction</span>
+          </div>
+          <div>
+            <h2 class="font-display text-5xl sm:text-6xl text-zinc-50 leading-none tracking-wider">ENTER THE ARENA</h2>
+            <p class="text-xs sm:text-sm text-zinc-400 mt-2 max-w-lg mx-auto leading-relaxed">
+              Draft your multiverse squad under a shared budget before the auction clock hits zero.
+            </p>
+          </div>
         </div>
 
         <!-- Step 1: Enter Player Name -->
-        <div id="captainNameStep" class="space-y-2 mb-6">
-          <label for="playerNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300">
-            Your Captain Name
-          </label>
+        <div id="captainNameStep" class="p-4 sm:p-5 rounded-xl vw-surface-inset space-y-2.5 mb-2">
+          <div class="flex items-center justify-between">
+            <label for="playerNameInput" class="block font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-300">
+              Captain Callsign
+            </label>
+            <span class="font-mono text-[10px] text-zinc-500 uppercase tracking-wider">Saved 24h locally</span>
+          </div>
           <div class="flex flex-col sm:flex-row gap-2.5">
             <input id="playerNameInput" type="text" maxlength="22" placeholder="Enter your name (e.g., Tony, Ichigo, Gojo)..."
               onkeydown="if(event.key==='Enter') confirmPlayerName()"
-              class="flex-1 px-4 py-3 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white font-medium placeholder-slate-500" />
+              class="vw-input flex-1 px-4 py-3 rounded-lg text-sm font-medium" />
             <button onclick="confirmPlayerName()" id="confirmNameBtn"
-              class="px-6 py-3 rounded-xl font-display text-xl tracking-wider uppercase bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 text-white shadow-lg shadow-cyan-500/20 transition">
+              class="vw-btn vw-btn-primary px-7 py-3 rounded-lg font-display text-xl tracking-wider uppercase">
               Continue
             </button>
           </div>
         </div>
 
         <!-- Step 2: Create or Join Room (Unlocked once Name is set) -->
-        <div id="roomActionCards" class="hidden space-y-4">
-          <p class="text-xs text-center text-slate-400">
-            Playing as <strong id="welcomeActiveName" class="text-cyan-300">Captain</strong>
-            <button type="button" onclick="editPlayerName()" class="ml-1 text-[11px] text-slate-400 hover:text-cyan-300 underline transition">(Change)</button>.
-            Create a custom room or join an active lobby:
-          </p>
+        <div id="roomActionCards" class="hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg vw-surface-inset text-xs text-zinc-400">
+            <div class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Playing as <strong id="welcomeActiveName" class="text-zinc-100 font-semibold">Captain</strong></span>
+            </div>
+            <button type="button" onclick="editPlayerName()"
+              class="font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-400 hover:text-cyan-300 transition">
+              Change Name
+            </button>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- Create Room Card -->
-            <div class="p-5 rounded-2xl bg-slate-900/90 border border-cyan-500/30 flex flex-col justify-between gap-4 hover:border-cyan-400/60 transition">
-              <div class="space-y-1.5">
-                <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-lg">
-                  +
+            <div class="vw-surface rounded-xl p-5 flex flex-col justify-between gap-5 hover:border-cyan-400/40 transition relative overflow-hidden">
+              <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-cyan-400/60 to-transparent"></div>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="w-9 h-9 rounded-lg bg-cyan-400/10 border border-cyan-400/30 text-cyan-400 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  </div>
+                  <span class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-400">Host Lobby</span>
                 </div>
-                <h3 class="font-display text-2xl text-white">CREATE ROOM</h3>
-                <p class="text-xs text-slate-400 leading-relaxed">
-                  Generate a Room ID, pick any of the 12 universes, set budgets, squad sizes, and control the auction flow.
-                </p>
+                <div>
+                  <h3 class="font-display text-2xl text-zinc-50 leading-none">CREATE ROOM</h3>
+                  <p class="text-xs text-zinc-400 leading-relaxed mt-1.5">
+                    Generate a Room ID, choose any of the 12 universes, configure budgets &amp; rules, and run the auction.
+                  </p>
+                </div>
               </div>
               <button onclick="handleCreateRoom()"
-                class="w-full py-3 rounded-xl font-display text-lg tracking-wider uppercase bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 text-white shadow-md transition">
+                class="vw-btn vw-btn-primary w-full py-3 rounded-lg font-display text-lg tracking-wider uppercase">
                 Create New Room
               </button>
             </div>
 
             <!-- Join Room Card -->
-            <div class="p-5 rounded-2xl bg-slate-900/90 border border-violet-500/30 flex flex-col justify-between gap-3 hover:border-violet-400/60 transition">
-              <div class="space-y-1.5">
-                <div class="w-10 h-10 rounded-xl bg-violet-500/20 text-violet-300 flex items-center justify-center font-bold text-lg">
-                  #
+            <div class="vw-surface rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-violet-400/40 transition relative overflow-hidden">
+              <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-violet-400/60 to-transparent"></div>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="w-9 h-9 rounded-lg bg-violet-500/15 border border-violet-400/30 text-violet-300 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+                  </div>
+                  <span class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-violet-300">Join Match</span>
                 </div>
-                <h3 class="font-display text-2xl text-white">JOIN ROOM</h3>
-                <p class="text-xs text-slate-400 leading-relaxed">
-                  Enter a 6-character Room ID shared by your Host.
-                </p>
+                <div>
+                  <h3 class="font-display text-2xl text-zinc-50 leading-none">JOIN ROOM</h3>
+                  <p class="text-xs text-zinc-400 leading-relaxed mt-1.5">
+                    Enter the 6-character Room ID shared by your Host.
+                  </p>
+                </div>
               </div>
               <div class="space-y-2">
-                <input id="joinRoomCodeInput" type="text" maxlength="10" placeholder="ENTER ROOM ID"
+                <input id="joinRoomCodeInput" type="text" maxlength="10" placeholder="ROOM ID (E.G. ABC123)"
                   onkeydown="if(event.key==='Enter') handleJoinRoom()"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-violet-400 focus:outline-none font-mono text-sm uppercase tracking-widest text-white placeholder-slate-500" />
+                  class="vw-input w-full px-3.5 py-2.5 rounded-lg font-mono text-sm uppercase tracking-[0.18em] text-center" />
                 <button onclick="handleJoinRoom()" id="joinRoomBtn"
-                  class="w-full py-2.5 rounded-xl font-display font-bold text-base tracking-wider uppercase bg-violet-600 hover:bg-violet-500 text-white transition">
+                  class="vw-btn vw-btn-violet w-full py-2.5 rounded-lg font-display text-lg tracking-wider uppercase">
                   Join Lobby
                 </button>
-                <div id="joinRoomErrorBanner" class="hidden p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs font-semibold text-rose-300 text-center"></div>
+                <div id="joinRoomErrorBanner" class="hidden p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/35 text-xs font-semibold text-rose-300 text-center"></div>
               </div>
+            </div>
+          </div>
+
+          <!-- 24-Hour Match History Bar & Panel -->
+          <div class="pt-3 border-t border-white/[0.07] space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" id="toggleHistoryBtn" onclick="toggleMatchHistory()"
+                class="vw-btn vw-btn-secondary px-3.5 py-2 rounded-lg text-xs font-semibold">
+                <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <span>Match History (Last 24h)</span>
+                <span id="historyCountBadge" class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">0</span>
+                <span id="historyChevron" class="text-zinc-400 text-[10px] ml-0.5">▾</span>
+              </button>
+              <span id="historyQuickSummary" class="font-mono text-[11px] text-zinc-500">Saved locally for 24 hours</span>
+            </div>
+
+            <div id="matchHistoryPanel" class="hidden space-y-3 p-4 rounded-xl vw-surface-inset">
+              <div class="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
+                <h4 class="font-display text-xl text-zinc-100 tracking-wider">LAST 24 HOURS RESULTS</h4>
+                <button type="button" id="clearHistoryBtn" onclick="clearMatchHistory()"
+                  class="hidden vw-btn vw-btn-danger px-2.5 py-1 rounded-md text-[11px] font-semibold">
+                  Clear History
+                </button>
+              </div>
+              <div id="matchHistoryList" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
             </div>
           </div>
         </div>
@@ -220,56 +443,57 @@
     <!-- ===================================================================== -->
     <!-- SCREEN 2: MULTIPLAYER LOBBY & HOST RULE CONTROLS                      -->
     <!-- ===================================================================== -->
-    <section id="lobbyScreen" class="hidden space-y-6 animate-pop-in">
+    <section id="lobbyScreen" class="hidden space-y-5 animate-pop-in">
       <!-- Top Room Banner -->
-      <div class="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-800">
+      <div class="vw-surface-elevated rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
+        <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-cyan-400/50 via-white/10 to-transparent"></div>
         <div>
           <div class="flex items-center gap-2.5 flex-wrap">
-            <span id="lobbyStatusBadge" class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            <span id="lobbyStatusBadge" class="px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-emerald-400/15 text-emerald-300 border border-emerald-400/35">
               Lobby Open
             </span>
-            <span id="lobbyHostTag" class="text-xs text-slate-400">Hosted by —</span>
+            <span id="lobbyHostTag" class="font-mono text-[11px] text-zinc-400">Hosted by —</span>
           </div>
-          <h2 id="lobbyScreenTitle" class="font-display text-3xl sm:text-4xl text-white mt-1">PRE-AUCTION WAR ROOM</h2>
+          <h2 id="lobbyScreenTitle" class="font-display text-3xl sm:text-4xl text-zinc-50 mt-1.5 leading-none">PRE-AUCTION WAR ROOM</h2>
         </div>
 
-        <div id="lobbyRoomCodeBox" class="flex items-center gap-3 bg-slate-950/90 px-4 py-3 rounded-2xl border border-slate-800">
+        <div id="lobbyRoomCodeBox" class="flex items-center gap-3 vw-surface-inset px-4 py-2.5 rounded-xl">
           <div>
-            <p class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Share Room ID</p>
-            <p id="lobbyRoomCodeDisplay" class="font-mono text-2xl font-extrabold text-cyan-300 tracking-widest">------</p>
+            <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-zinc-400 font-bold">Share Room ID</p>
+            <p id="lobbyRoomCodeDisplay" class="font-mono text-2xl font-extrabold text-cyan-300 tracking-[0.2em] leading-none mt-1">------</p>
           </div>
           <button onclick="copyRoomCode()"
-            class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-xs font-bold text-cyan-200 transition">
+            class="vw-btn vw-btn-secondary px-3 py-2 rounded-lg text-xs font-bold text-cyan-300 border-cyan-400/30 hover:border-cyan-400/60">
             Copy ID
           </button>
         </div>
       </div>
 
-      <div id="lobbyGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div id="lobbyGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Left Column: Universe & Match Rules -->
-        <div id="lobbyConfigCol" class="lg:col-span-7 space-y-6">
+        <div id="lobbyConfigCol" class="lg:col-span-7 space-y-5">
           <!-- Universe Selector -->
-          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="font-display text-2xl text-white">1. SELECT UNIVERSE (SINGLE VERSE)</h3>
-              <span id="portraitCacheStatus" class="text-[11px] font-mono text-cyan-300">Loading portraits...</span>
+          <div class="vw-surface rounded-xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+              <h3 class="font-display text-2xl text-zinc-50 leading-none">1. SELECT UNIVERSE (SINGLE VERSE)</h3>
+              <span id="portraitCacheStatus" class="font-mono text-[11px] text-cyan-400">Loading portraits...</span>
             </div>
             <div id="universeGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
           </div>
 
           <!-- Match Economy & Pool Rules -->
-          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="font-display text-2xl text-white">2. AUCTION & POOL RULES</h3>
-              <span id="rulesLockBadge" class="text-[11px] font-semibold text-slate-400">Host Controls</span>
+          <div class="vw-surface rounded-xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+              <h3 class="font-display text-2xl text-zinc-50 leading-none">2. AUCTION &amp; POOL RULES</h3>
+              <span id="rulesLockBadge" class="font-mono text-[11px] font-semibold text-zinc-400">Host Controls</span>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <!-- Teams Count -->
-              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Teams</label>
+              <div class="p-3 rounded-lg vw-surface-inset">
+                <label class="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400 mb-1.5">Teams</label>
                 <select id="ruleTeamCount" onchange="hostUpdateRules()"
-                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-bold text-white">
+                  class="vw-select w-full rounded-md px-2.5 py-2 text-sm font-bold">
                   <option value="2">2 Teams</option>
                   <option value="3" selected>3 Teams</option>
                   <option value="4">4 Teams</option>
@@ -279,10 +503,10 @@
               </div>
 
               <!-- Squad Size -->
-              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Squad Size</label>
+              <div class="p-3 rounded-lg vw-surface-inset">
+                <label class="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400 mb-1.5">Squad Size</label>
                 <select id="ruleSquadSize" onchange="hostUpdateRules()"
-                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-bold text-white">
+                  class="vw-select w-full rounded-md px-2.5 py-2 text-sm font-bold">
                   <option value="3">3 Characters</option>
                   <option value="4" selected>4 Characters</option>
                   <option value="5">5 Characters</option>
@@ -291,19 +515,19 @@
               </div>
 
               <!-- Pool Size -->
-              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">
-                  Pool Size <span id="poolDefaultHint" class="text-cyan-400 font-mono">(6×Teams)</span>
+              <div class="p-3 rounded-lg vw-surface-inset">
+                <label class="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400 mb-1.5">
+                  Pool Size <span id="poolDefaultHint" class="text-cyan-400">(6×Teams)</span>
                 </label>
                 <input id="rulePoolSize" type="number" min="6" max="24" value="18" onchange="hostUpdateRules()"
-                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono font-bold text-white" />
+                  class="vw-input w-full rounded-md px-2.5 py-1.5 text-sm font-mono font-bold" />
               </div>
 
               <!-- Budget per Team -->
-              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Team Budget</label>
+              <div class="p-3 rounded-lg vw-surface-inset">
+                <label class="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400 mb-1.5">Team Budget</label>
                 <select id="ruleBudget" onchange="hostUpdateRules()"
-                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono font-bold text-emerald-300">
+                  class="vw-select w-full rounded-md px-2.5 py-2 text-sm font-mono font-bold text-emerald-300">
                   <option value="20">₹10.0</option>
                   <option value="30">₹15.0</option>
                   <option value="40" selected>₹20.0</option>
@@ -314,20 +538,20 @@
               </div>
 
               <!-- Starting Bid & Step -->
-              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Start Bid / Step</label>
+              <div class="p-3 rounded-lg vw-surface-inset">
+                <label class="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400 mb-1.5">Start Bid / Step</label>
                 <select id="ruleBidStep" onchange="hostUpdateRules()"
-                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono font-bold text-cyan-300">
+                  class="vw-select w-full rounded-md px-2.5 py-2 text-sm font-mono font-bold text-cyan-300">
                   <option value="1" selected>₹0.5</option>
                   <option value="2">₹1.0</option>
                 </select>
               </div>
 
               <!-- Timer Seconds -->
-              <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-                <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Auction Timer</label>
+              <div class="p-3 rounded-lg vw-surface-inset">
+                <label class="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400 mb-1.5">Auction Timer</label>
                 <select id="ruleTimer" onchange="hostUpdateRules()"
-                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono font-bold text-amber-300">
+                  class="vw-select w-full rounded-md px-2.5 py-2 text-sm font-mono font-bold text-amber-300">
                   <option value="6">6 Seconds</option>
                   <option value="8">8 Seconds</option>
                   <option value="10" selected>10 Seconds</option>
@@ -337,18 +561,18 @@
               </div>
 
               <!-- Blind Bidding Lots -->
-              <div class="p-3 rounded-2xl bg-slate-900/90 border border-violet-500/30 col-span-2 sm:col-span-3">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="p-3.5 rounded-lg vw-surface-inset border border-violet-400/25 col-span-2 sm:col-span-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
-                    <label for="ruleBlindCount" class="block text-[11px] font-bold uppercase text-violet-300">
-                      Blind Bidding Lots <span class="text-slate-400 font-normal">(1–3 Characters)</span>
+                    <label for="ruleBlindCount" class="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-violet-300">
+                      Blind Bidding Lots <span class="text-zinc-500 font-normal">(1–3 Characters)</span>
                     </label>
-                    <p class="text-[11px] text-slate-400 mt-0.5">
+                    <p class="text-[11px] text-zinc-400 mt-1 leading-relaxed">
                       Replaces pool slots with mystery characters—name and abilities stay hidden until sold to a team. Unsold blind lots are excluded from auto-fill.
                     </p>
                   </div>
                   <select id="ruleBlindCount" onchange="hostUpdateRules()"
-                    class="sm:w-48 shrink-0 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-bold text-violet-300">
+                    class="vw-select sm:w-48 shrink-0 rounded-md px-2.5 py-2 text-sm font-bold text-violet-300">
                     <option value="0" selected>Off (0)</option>
                     <option value="1">1 Player</option>
                     <option value="2">2 Players</option>
@@ -359,32 +583,35 @@
             </div>
 
             <!-- Live Pool Math Summary -->
-            <div id="poolMathSummary" class="px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
+            <div id="poolMathSummary" class="px-3.5 py-2.5 rounded-lg vw-surface-inset text-[11px] text-zinc-300 flex flex-wrap items-center justify-between gap-2">
               <span>Pool Math: 3×4 = 12 drafted slots + 0 blind reserve = 12 min pool</span>
-              <span class="font-mono text-cyan-300">Max 24 / Verse</span>
+              <span class="font-mono text-cyan-400">Max 24 / Verse</span>
             </div>
           </div>
 
           <!-- Confirm Create Room Button (Shown in Setup Mode before Room Code is generated) -->
           <div id="createRoomConfirmContainer" class="hidden">
             <button type="button" onclick="confirmCreateRoom()"
-              class="w-full py-4 rounded-2xl font-display text-2xl tracking-wider uppercase bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 hover:brightness-110 text-white shadow-xl shadow-cyan-500/20 transition">
+              class="vw-btn vw-btn-primary w-full py-4 rounded-xl font-display text-2xl tracking-wider uppercase">
               Create Room
             </button>
           </div>
         </div>
 
         <!-- Right Column (5 cols): Team Captains & Launch (Shown after Room is created) -->
-        <div id="lobbyCaptainsCol" class="lg:col-span-5 space-y-6">
-          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="font-display text-2xl text-white">3. TEAM CAPTAINS</h3>
-              <span id="lobbyPlayersCount" class="text-xs font-semibold text-cyan-300">1 Player in Lobby</span>
+        <div id="lobbyCaptainsCol" class="lg:col-span-5 space-y-5">
+          <div class="vw-surface rounded-xl p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-white/[0.06] pb-3">
+              <h3 class="font-display text-2xl text-zinc-50 leading-none">3. TEAM CAPTAINS</h3>
+              <span id="lobbyPlayersCount" class="font-mono text-xs font-semibold text-cyan-400">1 Player in Lobby</span>
             </div>
 
             <!-- Waiting for Players Status Bar -->
-            <div id="lobbyWaitingPlayersBanner" class="hidden px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-amber-200">⏳ Waiting for players to join...</span>
+            <div id="lobbyWaitingPlayersBanner" class="hidden px-3.5 py-2.5 rounded-lg bg-amber-400/10 border border-amber-400/30 flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 text-xs font-semibold text-amber-200">
+                <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span>Waiting for players to join...</span>
+              </span>
               <span id="lobbySlotsCountBadge" class="text-[11px] font-mono font-bold text-amber-300">1 / 3 Filled</span>
             </div>
 
@@ -393,33 +620,37 @@
             <!-- Host Controls: Fill Remaining with AI Bots & Start Auction -->
             <div id="hostStartContainer" class="pt-2 space-y-2.5">
               <button id="fillRemainingAIBtn" type="button" onclick="fillRemainingSlotsWithAI()"
-                class="hidden w-full py-3 rounded-2xl font-display text-xl tracking-wider uppercase bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-white shadow-lg shadow-indigo-500/15 transition">
-                🤖 Fill Remaining Slots with AI Bots
+                class="hidden vw-btn vw-btn-violet w-full py-3 rounded-xl font-display text-xl tracking-wider uppercase">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+                <span>Fill Remaining Slots with AI Bots</span>
               </button>
               <button id="hostStartAuctionBtn" onclick="hostStartAuction()"
-                class="w-full py-4 rounded-2xl font-display text-2xl tracking-wider uppercase bg-gradient-to-r from-emerald-500 via-cyan-500 to-blue-600 hover:brightness-110 text-white shadow-xl shadow-cyan-500/20 transition">
-                🚀 Start Live Auction
+                class="vw-btn vw-btn-emerald w-full py-4 rounded-xl font-display text-2xl tracking-wider uppercase">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <span>Start Live Auction</span>
               </button>
             </div>
 
             <!-- Guest Waiting Banner -->
-            <div id="guestWaitingBanner" class="hidden p-3.5 rounded-xl bg-slate-900 border border-slate-700 text-center text-xs text-slate-300">
-              ⏳ Waiting for the Host to start the auction...
+            <div id="guestWaitingBanner" class="hidden p-3.5 rounded-lg vw-surface-inset text-center text-xs text-zinc-400 flex items-center justify-center gap-2">
+              <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Waiting for the Host to start the auction...</span>
             </div>
 
             <!-- AI Host Auto-Start Status Bar -->
-            <div id="aiHostStatusBanner" class="hidden p-4 rounded-xl bg-gradient-to-r from-indigo-950/80 via-slate-900 to-cyan-950/80 border border-cyan-500/40 space-y-3">
+            <div id="aiHostStatusBanner" class="hidden p-4 rounded-xl bg-[#131722] border border-cyan-400/35 space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
-                  <span class="text-lg">🤖</span>
-                  <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Kisuke Urahara [AI Host]</span>
+                  <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+                  <span class="font-mono text-[11px] font-bold text-cyan-300 uppercase tracking-wider">Kisuke Urahara [AI Host]</span>
                 </div>
-                <span id="aiHostCountdownBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">Starting in 5s</span>
+                <span id="aiHostCountdownBadge" class="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">Starting in 5s</span>
               </div>
-              <p class="text-xs text-slate-300">Bleach Verse rules are locked by the AI Host. The live auction will begin automatically.</p>
+              <p class="text-xs text-zinc-300">Bleach Verse rules are locked by the AI Host. The live auction will begin automatically.</p>
               <button type="button" onclick="triggerAIHostStartNow()"
-                class="w-full py-2.5 rounded-xl font-display font-bold text-base tracking-wider uppercase bg-gradient-to-r from-cyan-500 to-indigo-600 hover:brightness-110 text-white shadow-md transition">
-                ⚡ Ready — Start Immediately
+                class="vw-btn vw-btn-primary w-full py-2.5 rounded-lg font-display text-lg tracking-wider uppercase">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Ready — Start Immediately</span>
               </button>
             </div>
           </div>
@@ -430,41 +661,46 @@
     <!-- ===================================================================== -->
     <!-- SCREEN 3: LIVE SEQUENTIAL AUCTION ARENA                               -->
     <!-- ===================================================================== -->
-    <section id="auctionScreen" class="hidden space-y-5 animate-pop-in">
+    <section id="auctionScreen" class="hidden space-y-4 animate-pop-in">
       <!-- Host Paused Global Banner -->
-      <div id="pausedGlobalBanner" class="hidden p-4 rounded-2xl bg-amber-500/20 border-2 border-amber-400/70 text-center shadow-lg">
-        <p class="font-display text-2xl sm:text-3xl text-amber-300 tracking-wider">⏸ AUCTION PAUSED BY HOST</p>
-        <p class="text-xs text-amber-100/80">Timer and bidding are frozen until the Host resumes.</p>
+      <div id="pausedGlobalBanner" class="hidden p-4 rounded-xl bg-amber-400/10 border border-amber-400/50 text-center">
+        <p class="font-display text-2xl sm:text-3xl text-amber-300 tracking-wider inline-flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          <span>AUCTION PAUSED BY HOST</span>
+        </p>
+        <p class="text-xs text-amber-200/80 mt-0.5">Timer and bidding are frozen until the Host resumes.</p>
       </div>
 
       <!-- Top Arena Bar: Universe Info, Lot Progress & Host Controls -->
-      <div class="glass-panel rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div class="vw-surface rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <span id="arenaUniverseBadge" class="px-3 py-1 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+          <span id="arenaUniverseBadge" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-bold uppercase tracking-[0.14em] bg-cyan-400/15 text-cyan-300 border border-cyan-400/35">
             UNIVERSE
           </span>
+          <div class="h-6 w-px bg-white/[0.08] hidden sm:block"></div>
           <div>
-            <p class="text-xs text-slate-400">Sequential Pool Queue</p>
-            <p id="arenaLotProgressText" class="font-mono text-sm sm:text-base font-extrabold text-white">Lot 1 / 18</p>
+            <p class="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-400">Sequential Pool Queue</p>
+            <p id="arenaLotProgressText" class="font-mono text-sm sm:text-base font-extrabold text-zinc-50 leading-tight">Lot 1 / 18</p>
           </div>
         </div>
 
         <!-- Host-Only Auction Controls (Pause/Resume & Skip to End) -->
         <div id="hostArenaControls" class="hidden flex items-center gap-2">
           <button id="hostPauseResumeBtn" onclick="hostTogglePause()"
-            class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-xs font-bold text-amber-200 transition">
-            ⏸ Pause Auction
+            class="vw-btn px-3.5 py-2 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-xs font-bold text-amber-200">
+            Pause Auction
           </button>
           <button onclick="openSkipToEndModal()"
-            class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-xs font-bold text-rose-200 transition">
-            ⏭ Skip to End
+            class="vw-btn vw-btn-danger px-3.5 py-2 rounded-lg text-xs font-bold">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            <span>Skip to End</span>
           </button>
         </div>
       </div>
 
       <!-- Pool Queue Progress Strip -->
-      <div class="glass-panel rounded-2xl p-3 border border-slate-800">
-        <div id="poolQueueStrip" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+      <div class="vw-surface rounded-xl px-3 py-2.5">
+        <div id="poolQueueStrip" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
       </div>
 
       <!-- Main 12-Column Auction Grid -->
@@ -472,98 +708,102 @@
         <!-- Left 7 Columns: Active Character Lot Card & Bidding Console -->
         <div class="lg:col-span-7 space-y-4">
           <!-- Between-Lot Result Transition Banner -->
-          <div id="lotResultBanner" class="hidden glass-panel rounded-3xl p-6 border-2 border-cyan-400/50 text-center space-y-3 animate-pop-in">
-            <span id="lotResultBadge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-emerald-500/20 text-emerald-300">
+          <div id="lotResultBanner" class="hidden vw-surface-elevated rounded-xl p-6 border border-cyan-400/40 text-center space-y-3.5 animate-pop-in relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent"></div>
+            <span id="lotResultBadge" class="inline-block px-3 py-1 rounded font-mono text-[11px] font-bold uppercase tracking-[0.16em] bg-emerald-400/15 text-emerald-300 border border-emerald-400/35">
               SOLD!
             </span>
-            <div class="flex items-center justify-center gap-3.5">
-              <div id="lotResultAvatar" class="w-14 h-14 rounded-2xl overflow-hidden bg-slate-900 border border-slate-700 shrink-0"></div>
+            <div class="flex items-center justify-center gap-4">
+              <div id="lotResultAvatar" class="w-16 h-16 rounded-xl overflow-hidden vw-surface-inset border border-white/[0.12] shrink-0"></div>
               <div class="text-left">
-                <h3 id="lotResultCharName" class="font-display text-3xl text-white leading-none">Character Name</h3>
+                <h3 id="lotResultCharName" class="font-display text-3xl sm:text-4xl text-zinc-50 leading-none">Character Name</h3>
                 <p id="lotResultDetail" class="text-sm font-semibold text-cyan-300 mt-1">Drafted by Team 1 for ₹5.0</p>
               </div>
             </div>
-            <p id="lotNextCountdownText" class="text-xs font-mono text-slate-400">Next lot starting in 2.5s...</p>
+            <p id="lotNextCountdownText" class="text-xs font-mono text-zinc-400">Next lot starting in 2.5s...</p>
           </div>
 
           <!-- Active Character Lot Stage -->
-          <div id="activeLotCard" class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 shadow-2xl space-y-5">
-            <!-- Top Row: Serial + Character Portrait + Name + Countdown Timer -->
+          <div id="activeLotCard" class="vw-surface-elevated rounded-xl p-5 sm:p-6 space-y-5 relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400/75 via-white/15 to-transparent"></div>
+
+            <!-- Top Row: Character Portrait + Identity + Synced Countdown Timer -->
             <div class="flex items-start justify-between gap-4">
-              <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
+              <div class="flex items-center gap-4 min-w-0">
                 <!-- Solo Character Portrait Frame -->
                 <div id="activeCharPortraitFrame"
-                  class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-slate-900 border-2 border-cyan-400/60 shadow-lg shadow-cyan-500/15 shrink-0 flex items-center justify-center">
+                  class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-[#0B0D12] border-2 border-cyan-400/60 shadow-lg shrink-0 flex items-center justify-center">
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span id="activeLotSerialBadge" class="px-2 py-0.5 rounded-md font-mono text-xs font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                    <span id="activeLotSerialBadge" class="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-cyan-400/15 text-cyan-300 border border-cyan-400/35">
                       LOT #1
                     </span>
-                    <span id="activeCharRoleBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300">
+                    <span id="activeCharRoleBadge" class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-white/[0.06] text-zinc-300 border border-white/[0.08]">
                       ROLE
                     </span>
                   </div>
-                  <h2 id="activeCharName" class="font-display text-3xl sm:text-4xl text-white truncate mt-1">
+                  <h2 id="activeCharName" class="font-display text-4xl sm:text-[42px] text-zinc-50 leading-none truncate mt-2">
                     Character Name
                   </h2>
-                  <p class="text-xs text-slate-400">
-                    Overall Power Rating: <strong id="activeCharOvr" class="font-mono text-amber-300 text-sm">95 OVR</strong>
+                  <p class="text-xs text-zinc-400 mt-1 flex items-center gap-1.5">
+                    <span>Overall Power Rating</span>
+                    <strong id="activeCharOvr" class="font-mono text-amber-300 text-xs px-1.5 py-0.5 rounded bg-amber-400/10 border border-amber-400/25">95 OVR</strong>
                   </p>
                 </div>
               </div>
 
               <!-- Synced Countdown Timer -->
-              <div class="shrink-0 text-center bg-slate-950/90 px-4 py-2.5 rounded-2xl border border-slate-800">
-                <p class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Time Left</p>
+              <div class="shrink-0 text-center vw-surface-inset px-4 py-2.5 rounded-xl min-w-[100px]">
+                <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-zinc-400 font-bold">Time Left</p>
                 <p id="auctionTimerText" class="font-mono text-3xl sm:text-4xl font-extrabold text-cyan-300 leading-none mt-1">
                   10.0s
                 </p>
               </div>
             </div>
 
-            <!-- Timer Progress Bar -->
-            <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
-              <div id="auctionTimerBar" class="h-full bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500 transition-all duration-100" style="width: 100%"></div>
+            <!-- Timer Progress Rail -->
+            <div class="w-full h-1.5 rounded-full bg-[#0A0C10] border border-white/[0.05] overflow-hidden">
+              <div id="auctionTimerBar" class="h-full bg-cyan-400 transition-all duration-100" style="width: 100%"></div>
             </div>
 
             <!-- 5 Power Stats Grid -->
             <div id="activeCharStatsGrid" class="grid grid-cols-5 gap-2 text-center"></div>
 
             <!-- Current Highest Bid Box -->
-            <div class="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="p-4 rounded-xl vw-surface-inset flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Current Highest Bid</p>
-                <p id="currentBidAmount" class="font-mono text-3xl sm:text-4xl font-extrabold text-emerald-400">
+                <p class="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-400 font-bold">Current Highest Bid</p>
+                <p id="currentBidAmount" class="font-mono text-3xl sm:text-4xl font-extrabold text-emerald-400 leading-tight mt-0.5">
                   No Bids Yet
                 </p>
               </div>
-              <div class="sm:text-right">
-                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Leading Team</p>
-                <p id="currentLeaderText" class="text-sm sm:text-base font-bold text-white">
+              <div class="sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-white/[0.06]">
+                <p class="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-400 font-bold">Leading Team</p>
+                <p id="currentLeaderText" class="text-sm sm:text-base font-bold text-zinc-100 mt-0.5">
                   Opening at ₹0.5
                 </p>
               </div>
             </div>
 
             <!-- Captain Bidding Action Bar -->
-            <div id="captainBidControls" class="space-y-2.5">
-              <div class="flex items-center justify-between text-xs text-slate-400">
-                <span id="myTeamStatusLine">Your Team: —</span>
-                <span id="myMaxBidHint" class="font-mono text-cyan-300">Max Bid: ₹20.0</span>
+            <div id="captainBidControls" class="space-y-2.5 pt-1">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+                <span id="myTeamStatusLine" class="font-medium text-zinc-300">Your Team: —</span>
+                <span id="myMaxBidHint" class="font-mono font-semibold text-cyan-400">Max Bid: ₹20.0</span>
               </div>
 
               <div class="grid grid-cols-3 gap-2.5">
                 <button id="bidStep1Btn" onclick="placeHumanBid(1)"
-                  class="py-3.5 px-3 rounded-2xl font-display text-xl sm:text-2xl tracking-wider uppercase bg-gradient-to-r from-emerald-500 to-cyan-600 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-lg transition">
+                  class="vw-btn vw-btn-emerald py-3.5 px-3 rounded-xl font-display text-xl sm:text-2xl tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
                   Bid ₹0.5
                 </button>
                 <button id="bidStep2Btn" onclick="placeHumanBid(2)"
-                  class="py-3.5 px-3 rounded-2xl font-display text-xl sm:text-2xl tracking-wider uppercase bg-gradient-to-r from-blue-600 to-violet-600 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-lg transition">
+                  class="vw-btn vw-btn-primary py-3.5 px-3 rounded-xl font-display text-xl sm:text-2xl tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
                   +₹1.0
                 </button>
                 <button id="passLotBtn" onclick="passCurrentLot()"
-                  class="py-3.5 px-3 rounded-2xl font-display text-xl sm:text-2xl tracking-wider uppercase bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 transition">
+                  class="vw-btn vw-btn-secondary py-3.5 px-3 rounded-xl font-display text-xl sm:text-2xl tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
                   Pass
                 </button>
               </div>
@@ -571,17 +811,20 @@
           </div>
 
           <!-- Live Auction Activity Feed -->
-          <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-2">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Auction Feed</h4>
-            <div id="auctionActivityFeed" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+          <div class="vw-surface rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-white/[0.06] pb-2">
+              <h4 class="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-400">Live Auction Feed</h4>
+              <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+            </div>
+            <div id="auctionActivityFeed" class="max-h-36 overflow-y-auto space-y-1.5 text-xs pr-1"></div>
           </div>
         </div>
 
         <!-- Right 5 Columns: Live Team Budgets & Drafted Squads -->
         <div class="lg:col-span-5 space-y-3">
-          <div class="flex items-center justify-between px-1">
-            <h3 class="font-display text-2xl text-white">LIVE SQUADS & BUDGETS</h3>
-            <span id="squadTargetBadge" class="text-xs font-mono text-slate-400">Target: 4 / Team</span>
+          <div class="flex items-center justify-between px-1 pb-1 border-b border-white/[0.07]">
+            <h3 class="font-display text-2xl text-zinc-50 leading-none">LIVE SQUADS &amp; BUDGETS</h3>
+            <span id="squadTargetBadge" class="font-mono text-xs text-zinc-400">Target: 4 / Team</span>
           </div>
           <div id="arenaTeamsContainer" class="space-y-3"></div>
         </div>
@@ -591,42 +834,46 @@
     <!-- ===================================================================== -->
     <!-- SCREEN 4: POST-DRAFT BATTLE VERDICT & ANALYTICS                       -->
     <!-- ===================================================================== -->
-    <section id="verdictScreen" class="hidden space-y-6 animate-pop-in">
+    <section id="verdictScreen" class="hidden space-y-5 animate-pop-in">
       <!-- Champion Banner -->
-      <div class="glass-panel rounded-3xl p-6 sm:p-8 border-2 border-amber-400/50 text-center space-y-3 shadow-2xl relative overflow-hidden">
-        <span class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-500/40">
-          🏆 Multiverse Simulation Verdict
+      <div class="vw-surface-elevated rounded-xl p-6 sm:p-8 border border-amber-400/45 text-center space-y-3 relative overflow-hidden">
+        <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400/80 to-transparent"></div>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded font-mono text-[10px] font-bold uppercase tracking-[0.16em] bg-amber-400/15 text-amber-300 border border-amber-400/35">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          <span>Multiverse Simulation Verdict</span>
         </span>
-        <h2 id="verdictWinnerTitle" class="font-display text-4xl sm:text-6xl text-white">
+        <h2 id="verdictWinnerTitle" class="font-display text-4xl sm:text-6xl text-zinc-50 leading-none">
           TEAM 1 WINS THE WAR!
         </h2>
-        <p id="verdictWinnerSubtitle" class="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto">
+        <p id="verdictWinnerSubtitle" class="text-xs sm:text-sm text-zinc-300 max-w-2xl mx-auto">
           Dominated with supreme composite power and squad synergy.
         </p>
       </div>
 
       <!-- MVP & Best Value Steal Highlights -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div id="verdictMvpCard" class="glass-panel rounded-2xl p-5 border border-cyan-500/30 flex items-center gap-4"></div>
-        <div id="verdictStealCard" class="glass-panel rounded-2xl p-5 border border-emerald-500/30 flex items-center gap-4"></div>
+        <div id="verdictMvpCard" class="vw-surface rounded-xl p-5 border border-cyan-400/30 flex items-center gap-4"></div>
+        <div id="verdictStealCard" class="vw-surface rounded-xl p-5 border border-emerald-400/30 flex items-center gap-4"></div>
       </div>
 
       <!-- Ranked Team Rosters -->
       <div id="verdictTeamsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
 
       <!-- Head-to-Head Category Breakdown Table -->
-      <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-3">
-        <h3 class="font-display text-2xl text-white">HEAD-TO-HEAD STAT BREAKDOWN</h3>
+      <div class="vw-surface rounded-xl p-5 sm:p-6 space-y-3">
+        <div class="border-b border-white/[0.06] pb-3">
+          <h3 class="font-display text-2xl text-zinc-50 leading-none">HEAD-TO-HEAD STAT BREAKDOWN</h3>
+        </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm">
             <thead>
-              <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+              <tr class="border-b border-white/[0.08] font-mono text-zinc-400 uppercase text-[10px] tracking-[0.14em]">
                 <th class="py-2.5 px-3">Category</th>
                 <th class="py-2.5 px-3">Category Winner</th>
-                <th class="py-2.5 px-3">Score</th>
+                <th class="py-2.5 px-3 text-right">Score</th>
               </tr>
             </thead>
-            <tbody id="verdictCategoryTableBody" class="divide-y divide-slate-800/70"></tbody>
+            <tbody id="verdictCategoryTableBody" class="divide-y divide-white/[0.06]"></tbody>
           </table>
         </div>
       </div>
@@ -634,35 +881,220 @@
       <!-- Host Back to Lobby / Guest Play Again -->
       <div class="flex justify-center gap-3 pt-2 pb-8 flex-wrap">
         <button id="hostBackLobbyBtn" onclick="hostBackToLobby()"
-          class="hidden px-8 py-4 rounded-2xl font-display font-bold text-xl tracking-wider uppercase bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 hover:brightness-110 text-white shadow-lg transition">
-          🔄 Back to Lobby / New Match
+          class="hidden vw-btn vw-btn-primary px-7 py-3.5 rounded-xl font-display text-xl tracking-wider uppercase">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
+          <span>Back to Lobby / New Match</span>
         </button>
-        <button id="aiHostPlayAgainBtn" onclick="leaveRoomToWelcome()"
-          class="hidden px-8 py-4 rounded-2xl font-display font-bold text-xl tracking-wider uppercase bg-gradient-to-r from-indigo-500 via-violet-600 to-cyan-600 hover:brightness-110 text-white shadow-lg transition">
-          🔄 Back to Home / Play Again
+        <button id="aiHostPlayAgainBtn" onclick="requestRoomExit()"
+          class="hidden vw-btn vw-btn-violet px-7 py-3.5 rounded-xl font-display text-xl tracking-wider uppercase">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
+          <span>Back to Home / Play Again</span>
         </button>
-        <p id="guestVerdictWait" class="hidden text-sm text-slate-400">Waiting for Host to start a new match...</p>
+        <p id="guestVerdictWait" class="hidden font-mono text-xs text-zinc-400 uppercase tracking-wider py-2">Waiting for Host to start a new match...</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 5: CREDITS & ACKNOWLEDGEMENTS                                  -->
+    <!-- ===================================================================== -->
+    <section id="creditsScreen" class="hidden space-y-6 animate-pop-in pb-8">
+      <!-- Top Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.16em] bg-cyan-400/15 text-cyan-300 border border-cyan-400/35">
+            Official Acknowledgements
+          </span>
+          <h2 class="font-display text-4xl sm:text-5xl text-zinc-50 mt-2 leading-none">CREDITS &amp; ACKNOWLEDGEMENTS</h2>
+          <p class="text-xs sm:text-sm text-zinc-400 mt-1">
+            Honoring the creators, studios, publishers, and rights holders behind all 12 featured universes.
+          </p>
+        </div>
+        <button type="button" onclick="closeCreditsPage()"
+          class="vw-btn vw-btn-secondary self-start sm:self-auto px-4 py-2.5 rounded-lg text-xs font-bold">
+          ← Back to Arena
+        </button>
+      </div>
+
+      <!-- Developer Credit Card with Minimal RR Monogram -->
+      <div class="vw-surface-elevated rounded-xl p-6 sm:p-7 relative overflow-hidden">
+        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+          <!-- Minimal RR Monogram Developer Emblem -->
+          <div class="w-20 h-20 rounded-xl vw-surface-inset border border-white/[0.14] flex items-center justify-center shrink-0" aria-label="RR Developer Monogram">
+            <svg class="w-12 h-12" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="rrMonogramGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#22d3ee" />
+                  <stop offset="100%" stop-color="#e4e4e7" />
+                </linearGradient>
+              </defs>
+              <rect x="3" y="3" width="58" height="58" rx="12" stroke="url(#rrMonogramGrad)" stroke-width="1.8" stroke-opacity="0.45" />
+              <path d="M15 46V18H25.5C30.2 18 33 20.6 33 24.8C33 28.1 31.1 30.5 27.9 31.3L33.5 46H28.3L23.2 32.1H19.6V46H15ZM19.6 28.2H25C27.5 28.2 28.8 27 28.8 24.9C28.8 22.8 27.5 21.8 25 21.8H19.6V28.2Z" fill="url(#rrMonogramGrad)" />
+              <path d="M35.5 46V18H46C50.7 18 53.5 20.6 53.5 24.8C53.5 28.1 51.6 30.5 48.4 31.3L54 46H48.8L43.7 32.1H40.1V46H35.5ZM40.1 28.2H45.5C48 28.2 49.3 27 49.3 24.9C49.3 22.8 48 21.8 45.5 21.8H40.1V28.2Z" fill="url(#rrMonogramGrad)" fill-opacity="0.88" />
+            </svg>
+          </div>
+          <div class="text-center sm:text-left space-y-1.5">
+            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-400">Independent Game Developer</p>
+            <h3 class="font-display text-3xl sm:text-4xl text-zinc-50 tracking-wider leading-none">RAGHU RAM</h3>
+            <p class="text-sm font-semibold text-zinc-200">Creator of VERSE WARS <span class="text-zinc-600 mx-1.5">•</span> <span class="font-mono text-cyan-400">2026</span></p>
+            <p class="text-xs text-zinc-400 max-w-2xl leading-relaxed pt-1">
+              Designed and engineered as a real-time multiplayer squad auction arena. One Arena. Multiple Universes. Endless Possibilities.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Franchise Credits & Category Filters -->
+      <div class="space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-display text-2xl sm:text-3xl text-zinc-50 leading-none">FEATURED FRANCHISES (<span id="creditsCountDisplay">12</span>)</h3>
+            <p class="text-xs text-zinc-400 mt-1">Filter by franchise category to inspect creators, studios, publishers, and rights holders.</p>
+          </div>
+          <div id="creditsCategoryFilters" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+
+        <div id="creditsFranchiseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Platform & Open Data Acknowledgements -->
+      <div class="vw-surface rounded-xl p-5 sm:p-6 space-y-2">
+        <h3 class="font-display text-2xl text-zinc-50 leading-none">TECHNOLOGY &amp; DATA SERVICES</h3>
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Portrait metadata and web interface powered by AniList GraphQL API, Akabab Superhero API, Wikipedia REST API, Fandom API, Firebase Realtime Firestore &amp; Auth, Tailwind CSS, and Google Fonts (Bebas Neue, Inter, JetBrains Mono).
+        </p>
+      </div>
+
+      <!-- Intellectual Property Disclaimer -->
+      <div class="vw-surface-inset rounded-xl p-6 sm:p-7 border border-amber-400/25 space-y-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-amber-400/15 text-amber-300 border border-amber-400/35">
+            Legal Notice
+          </span>
+          <h3 class="font-display text-2xl text-zinc-50 leading-none">INTELLECTUAL PROPERTY DISCLAIMER</h3>
+        </div>
+        <div class="space-y-2 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+          <p>VERSE WARS is an independent, unofficial fan-created gaming project.</p>
+          <p>All character names, franchise titles, artwork, images, logos, trademarks and other intellectual property featured in VERSE WARS belong to their respective creators and rights holders.</p>
+          <p>VERSE WARS does not claim ownership of third-party intellectual property and is not officially affiliated with, sponsored by or endorsed by any featured franchise or rights holder.</p>
+          <p>All applicable rights remain with their respective owners.</p>
+          <p class="text-xs text-zinc-400 pt-2 border-t border-white/[0.06]">
+            Attribution and credit acknowledgements listed on this page are provided solely for informational recognition and do not imply permission, partnership, sponsorship, or a licence to use copyrighted or trademarked material.
+          </p>
+        </div>
       </div>
     </section>
   </main>
 
   <!-- ===================================================================== -->
+  <!-- FOOTER                                                                -->
+  <!-- ===================================================================== -->
+  <footer id="siteFooter" class="border-t border-white/[0.08] bg-[#0B0D12]/95 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 py-8 text-center space-y-4">
+      <div class="space-y-1">
+        <p class="font-display text-2xl tracking-wider text-zinc-100">
+          VERSE <span class="text-cyan-400">WARS</span>
+        </p>
+        <p class="text-xs text-zinc-400 tracking-wide">
+          One Arena. Multiple Universes. Endless Possibilities.
+        </p>
+      </div>
+
+      <nav aria-label="Footer navigation" class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+        <button type="button" onclick="openFooterInfo('about')" class="hover:text-zinc-100 transition">About</button>
+        <span class="text-zinc-700" aria-hidden="true">|</span>
+        <button type="button" onclick="openCreditsPage()" class="text-cyan-400 hover:text-cyan-300 transition">Credits</button>
+        <span class="text-zinc-700" aria-hidden="true">|</span>
+        <button type="button" onclick="openFooterInfo('howToPlay')" class="hover:text-zinc-100 transition">How to Play</button>
+        <span class="text-zinc-700" aria-hidden="true">|</span>
+        <button type="button" onclick="openFooterInfo('faq')" class="hover:text-zinc-100 transition">FAQ</button>
+        <span class="text-zinc-700" aria-hidden="true">|</span>
+        <button type="button" onclick="openFooterInfo('contact')" class="hover:text-zinc-100 transition">Contact</button>
+      </nav>
+
+      <div class="space-y-1 text-xs text-zinc-500 pt-1">
+        <p>Created &amp; Developed by <strong class="text-zinc-200 font-semibold">RAGHU RAM</strong></p>
+        <p class="text-[11px] font-mono text-zinc-600">© 2026 RAGHU RAM.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: FOOTER INFO (ABOUT / HOW TO PLAY / FAQ / CONTACT)              -->
+  <!-- ===================================================================== -->
+  <div id="footerInfoModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeFooterInfo()">
+    <div class="vw-surface-elevated rounded-2xl max-w-lg w-full p-6 space-y-4 animate-pop-in relative overflow-hidden">
+      <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent"></div>
+      <div class="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+        <div>
+          <span class="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-cyan-400">Studio Documentation</span>
+          <h3 id="footerInfoTitle" class="font-display text-3xl text-zinc-50 mt-0.5 leading-none">ABOUT VERSE WARS</h3>
+        </div>
+        <button type="button" onclick="closeFooterInfo()" aria-label="Close modal" class="vw-btn vw-btn-secondary p-2 rounded-lg text-zinc-400 hover:text-zinc-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="footerInfoBody" class="text-xs sm:text-sm text-zinc-300 space-y-3 leading-relaxed"></div>
+      <div class="flex justify-end pt-2 border-t border-white/[0.06]">
+        <button type="button" onclick="closeFooterInfo()" class="vw-btn vw-btn-secondary px-5 py-2 rounded-lg text-xs font-bold">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: ROLE-BASED ROOM EXIT / CLOSE CONFIRMATION                      -->
+  <!-- ===================================================================== -->
+  <div id="roomExitConfirmModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+    onclick="if(event.target===this) closeRoomExitModal()">
+    <div role="dialog" aria-modal="true" aria-labelledby="roomExitModalTitle" aria-describedby="roomExitModalMessage"
+      class="vw-surface-elevated rounded-2xl max-w-md w-full p-6 space-y-4 animate-pop-in relative overflow-hidden">
+      <div class="space-y-2">
+        <span id="roomExitRoleBadge" class="inline-block px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-rose-500/15 text-rose-300 border border-rose-500/35">
+          Room Host
+        </span>
+        <h3 id="roomExitModalTitle" class="font-display text-3xl text-zinc-50 leading-tight">
+          Are you sure you want to close the room?
+        </h3>
+      </div>
+      <p id="roomExitModalMessage" class="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+        Closing this room will end the session for all participants. Everyone currently connected to this room will be disconnected.
+      </p>
+      <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-3 border-t border-white/[0.07]">
+        <button type="button" id="roomExitStayBtn" onclick="closeRoomExitModal()"
+          class="vw-btn vw-btn-secondary px-4 py-2.5 rounded-lg text-xs font-bold">
+          Stay in Room
+        </button>
+        <button type="button" id="roomExitConfirmBtn" onclick="confirmRoomExit()"
+          class="vw-btn vw-btn-danger-solid px-5 py-2.5 rounded-lg disabled:opacity-50 text-xs font-bold">
+          Close Room
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- MODAL: HOST SKIP TO END CONFIRMATION                                  -->
   <!-- ===================================================================== -->
-  <div id="skipToEndModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-panel rounded-3xl max-w-md w-full p-6 border border-slate-700 space-y-4 animate-pop-in">
-      <h3 class="font-display text-3xl text-white">END AUCTION EARLY?</h3>
-      <p class="text-xs text-slate-300 leading-relaxed">
+  <div id="skipToEndModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="vw-surface-elevated rounded-2xl max-w-md w-full p-6 space-y-4 animate-pop-in">
+      <div class="space-y-1">
+        <span class="inline-block px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-rose-500/15 text-rose-300 border border-rose-500/35">
+          Host Override
+        </span>
+        <h3 class="font-display text-3xl text-zinc-50 leading-tight">END AUCTION EARLY?</h3>
+      </div>
+      <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">
         Are you sure you want to skip the remaining lots and proceed directly to the Post-Draft Battle Verdict?
       </p>
-      <div id="skipModalSquadSummary" class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5 text-xs"></div>
-      <div class="flex items-center justify-end gap-2.5 pt-2">
+      <div id="skipModalSquadSummary" class="p-3.5 rounded-xl vw-surface-inset space-y-2 text-xs"></div>
+      <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-white/[0.07]">
         <button onclick="closeSkipToEndModal()"
-          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+          class="vw-btn vw-btn-secondary px-4 py-2.5 rounded-lg text-xs font-bold">
           Cancel
         </button>
         <button onclick="confirmSkipToEnd()"
-          class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white shadow-md transition">
+          class="vw-btn vw-btn-danger-solid px-5 py-2.5 rounded-lg text-xs font-bold">
           Yes, Skip to Verdict
         </button>
       </div>
@@ -796,6 +1228,7 @@
       }
       local.roomId = roomId;
       sessionStorage.setItem('vw_active_room', roomId);
+      ensureRoomBackGuard(roomId);
 
       if (useFirebase && db) {
         if (initialRoom) handleRoomSnapshot(initialRoom);
@@ -1616,18 +2049,18 @@
       const initials = char.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
       if (url) {
         return `
-          <div class="${sizeClass} rounded-full overflow-hidden bg-slate-800 border border-slate-600/80 shrink-0 relative">
+          <div class="${sizeClass} rounded-full overflow-hidden bg-[#141820] border border-white/[0.14] shrink-0 relative">
             <img src="${url}" alt="${char.name}" referrerpolicy="no-referrer"
               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
               class="w-full h-full object-cover object-top" />
-            <div style="display:none" class="w-full h-full items-center justify-center bg-gradient-to-br from-slate-700 to-slate-900 font-bold ${textClass} text-cyan-300">
+            <div style="display:none" class="w-full h-full items-center justify-center bg-[#181C26] font-bold ${textClass} text-cyan-300">
               ${initials}
             </div>
           </div>
         `;
       }
       return `
-        <div class="${sizeClass} rounded-full bg-gradient-to-br from-slate-700 to-slate-900 border border-slate-600/80 shrink-0 flex items-center justify-center font-bold ${textClass} text-cyan-300">
+        <div class="${sizeClass} rounded-full bg-[#181C26] border border-white/[0.14] shrink-0 flex items-center justify-center font-bold ${textClass} text-cyan-300">
           ${initials}
         </div>
       `;
@@ -1692,15 +2125,45 @@
       lastWholeSecond: 10,
       hostResolving: false,
       bidInFlight: false,
+      exitInFlight: false,
+      activeScreen: 'welcomeScreen',
+      returnScreen: 'welcomeScreen',
+      creditsCategory: 'All',
     };
 
+    // Consistent Studio Stroke Icon Set (Lucide-style 24x24 grid)
+    const VW_ICON_PATHS = {
+      history: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
+      chevronDown: '<polyline points="6 9 12 15 18 9"/>',
+      chevronUp: '<polyline points="18 15 12 9 6 15"/>',
+      trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+      award: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
+      star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+      diamond: '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>',
+      cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+      clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+      play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+      pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+      skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+      refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/>',
+      bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+      plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+      hash: '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>',
+    };
+    function vwIcon(name, cls = 'w-4 h-4') {
+      const d = VW_ICON_PATHS[name] || '';
+      return `<svg class="${cls} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    }
+
     const TEAM_COLORS = [
-      { border: 'border-cyan-500/50', text: 'text-cyan-300', bg: 'bg-cyan-500/15', badge: 'bg-cyan-500 text-slate-950' },
-      { border: 'border-rose-500/50', text: 'text-rose-300', bg: 'bg-rose-500/15', badge: 'bg-rose-500 text-white' },
-      { border: 'border-amber-500/50', text: 'text-amber-300', bg: 'bg-amber-500/15', badge: 'bg-amber-400 text-slate-950' },
-      { border: 'border-emerald-500/50', text: 'text-emerald-300', bg: 'bg-emerald-500/15', badge: 'bg-emerald-400 text-slate-950' },
-      { border: 'border-violet-500/50', text: 'text-violet-300', bg: 'bg-violet-500/15', badge: 'bg-violet-500 text-white' },
-      { border: 'border-orange-500/50', text: 'text-orange-300', bg: 'bg-orange-500/15', badge: 'bg-orange-500 text-white' },
+      { border: 'border-cyan-400/45', text: 'text-cyan-300', bg: 'bg-cyan-400/10', badge: 'bg-cyan-400 text-zinc-950' },
+      { border: 'border-rose-400/45', text: 'text-rose-300', bg: 'bg-rose-400/10', badge: 'bg-rose-500 text-white' },
+      { border: 'border-amber-400/45', text: 'text-amber-300', bg: 'bg-amber-400/10', badge: 'bg-amber-400 text-zinc-950' },
+      { border: 'border-emerald-400/45', text: 'text-emerald-300', bg: 'bg-emerald-400/10', badge: 'bg-emerald-400 text-zinc-950' },
+      { border: 'border-violet-400/45', text: 'text-violet-300', bg: 'bg-violet-400/10', badge: 'bg-violet-500 text-white' },
+      { border: 'border-orange-400/45', text: 'text-orange-300', bg: 'bg-orange-400/10', badge: 'bg-orange-500 text-white' },
     ];
 
     function formatRupees(halfUnits) {
@@ -1715,12 +2178,12 @@
       const container = document.getElementById('toastContainer');
       if (!container) return;
       const colors = {
-        info: 'border-cyan-500/50 bg-slate-900/95 text-cyan-200',
-        success: 'border-emerald-500/50 bg-slate-900/95 text-emerald-200',
-        error: 'border-rose-500/50 bg-slate-900/95 text-rose-200',
+        info: 'border-cyan-400/40 bg-[#141820]/95 text-cyan-200',
+        success: 'border-emerald-400/40 bg-[#141820]/95 text-emerald-200',
+        error: 'border-rose-400/40 bg-[#141820]/95 text-rose-200',
       };
       const el = document.createElement('div');
-      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold animate-pop-in ${colors[type] || colors.info}`;
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold backdrop-blur-md animate-pop-in ${colors[type] || colors.info}`;
       el.textContent = message;
       container.appendChild(el);
       setTimeout(() => {
@@ -1731,9 +2194,15 @@
     }
 
     function showScreen(screenId) {
-      ['welcomeScreen', 'lobbyScreen', 'auctionScreen', 'verdictScreen'].forEach(id => {
-        document.getElementById(id).classList.toggle('hidden', id !== screenId);
+      local.activeScreen = screenId;
+      ['welcomeScreen', 'lobbyScreen', 'auctionScreen', 'verdictScreen', 'creditsScreen'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', id !== screenId);
       });
+      const footer = document.getElementById('siteFooter');
+      if (footer) {
+        footer.classList.toggle('hidden', screenId !== 'welcomeScreen');
+      }
     }
 
     function isHost() {
@@ -1781,8 +2250,194 @@
     };
 
     // -------------------------------------------------------------------------
-    // 6. WELCOME SCREEN & ROOM CREATION / JOIN HANDLERS
+    // 6. WELCOME SCREEN, 24H PROFILE & HISTORY, ROOM CREATION / JOIN HANDLERS
     // -------------------------------------------------------------------------
+    const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+    const PLAYER_PROFILE_KEY = 'vw_player_profile_v1';
+    const MATCH_HISTORY_KEY = 'vw_match_history_v1';
+
+    function loadSavedPlayerProfile() {
+      try {
+        const raw = localStorage.getItem(PLAYER_PROFILE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.name && Number.isFinite(parsed.savedAt) && (Date.now() - parsed.savedAt) < SESSION_TTL_MS) {
+            return parsed.name;
+          }
+          localStorage.removeItem(PLAYER_PROFILE_KEY);
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    function savePlayerProfile(name) {
+      try {
+        localStorage.setItem(PLAYER_PROFILE_KEY, JSON.stringify({ name, savedAt: Date.now() }));
+        localStorage.setItem('vw_player_name', name);
+      } catch (_) {}
+    }
+
+    function loadMatchHistory() {
+      try {
+        const raw = localStorage.getItem(MATCH_HISTORY_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        const now = Date.now();
+        const fresh = parsed.filter(item => item && Number.isFinite(item.timestamp) && (now - item.timestamp) < SESSION_TTL_MS);
+        if (fresh.length !== parsed.length) {
+          localStorage.setItem(MATCH_HISTORY_KEY, JSON.stringify(fresh));
+        }
+        return fresh;
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveMatchToHistory(room, scoredTeams, mvp, steal) {
+      if (!room || !scoredTeams || !scoredTeams.length) return;
+      const now = Date.now();
+      const champ = scoredTeams[0];
+      const matchId = room.matchId || `${room.roomId}_${room.rules?.universeId || 'mcu'}_${champ.name}_${champ.totalPower}_${scoredTeams.map(t => t.roster.length).join('-')}`;
+
+      const myRankIdx = scoredTeams.findIndex(t =>
+        (currentUser && t.captainUid === currentUser.uid) ||
+        (local.playerName && t.captainName === local.playerName)
+      );
+      const myTeam = myRankIdx >= 0 ? scoredTeams[myRankIdx] : null;
+      const universe = UNIVERSES.find(u => u.id === room.rules?.universeId);
+
+      const entry = {
+        matchId,
+        roomId: room.roomId,
+        universeId: room.rules?.universeId || 'mcu',
+        universeName: universe ? universe.name : (room.rules?.universeId || 'Verse'),
+        timestamp: now,
+        playerName: local.playerName || myTeam?.captainName || '',
+        myRank: myRankIdx >= 0 ? myRankIdx + 1 : null,
+        myTeamName: myTeam ? myTeam.name : null,
+        myPower: myTeam ? myTeam.totalPower : null,
+        winnerTeamName: champ.name,
+        winnerCaptainName: champ.captainName,
+        winnerPower: champ.totalPower,
+        mvpName: mvp ? `${mvp.char.name} (${mvp.char.ovr} OVR)` : null,
+        stealName: steal ? `${steal.char.name} (${formatRupees(steal.priceHalf)})` : null,
+        teams: scoredTeams.map((t, idx) => ({
+          rank: idx + 1,
+          name: t.name,
+          captainName: t.captainName,
+          totalPower: t.totalPower,
+          spentHalf: t.spentHalf,
+          budgetHalf: t.budgetHalf,
+          roster: (t.roster || []).map(r => ({
+            name: r.char.name,
+            ovr: r.char.ovr,
+            priceHalf: r.priceHalf,
+            autoAssigned: Boolean(r.autoAssigned),
+          })),
+        })),
+      };
+
+      const existing = loadMatchHistory().filter(item => item.matchId !== matchId);
+      const updated = [entry, ...existing].slice(0, 30);
+      try {
+        localStorage.setItem(MATCH_HISTORY_KEY, JSON.stringify(updated));
+      } catch (_) {}
+      renderMatchHistory();
+    }
+
+    function formatRelativeAge(ts) {
+      const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+      if (diffMin < 1) return 'Just now';
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const hrs = Math.floor(diffMin / 60);
+      const mins = diffMin % 60;
+      return mins ? `${hrs}h ${mins}m ago` : `${hrs}h ago`;
+    }
+
+    function renderMatchHistory() {
+      const list = loadMatchHistory();
+      const badge = document.getElementById('historyCountBadge');
+      const summary = document.getElementById('historyQuickSummary');
+      const clearBtn = document.getElementById('clearHistoryBtn');
+      const container = document.getElementById('matchHistoryList');
+      if (!badge || !container) return;
+
+      badge.textContent = String(list.length);
+      if (clearBtn) clearBtn.classList.toggle('hidden', list.length === 0);
+
+      if (summary) {
+        if (!list.length) {
+          summary.textContent = 'No games in last 24h';
+        } else {
+          const wins = list.filter(m => m.myRank === 1).length;
+          summary.textContent = `${list.length} match${list.length === 1 ? '' : 'es'} • ${wins} win${wins === 1 ? '' : 's'} (24h)`;
+        }
+      }
+
+      if (!list.length) {
+        container.innerHTML = `
+          <p class="text-xs text-zinc-500 text-center py-4">
+            No matches played in the last 24 hours yet. Create or join a room to start drafting!
+          </p>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(match => {
+        const won = match.myRank === 1;
+        const statusBadge = match.myRank
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${won ? 'bg-amber-400/15 text-amber-300 border border-amber-400/35' : 'bg-white/[0.05] text-zinc-300 border border-white/[0.08]'}">${won ? vwIcon('trophy', 'w-3 h-3') + ' #1 Won' : `#${match.myRank} • ${match.myTeamName}`}</span>`
+          : `<span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase bg-white/[0.05] text-zinc-300 border border-white/[0.08]">Winner: ${match.winnerTeamName}</span>`;
+
+        const teamsHtml = (match.teams || []).map(t => {
+          const isMine = match.myTeamName && t.name === match.myTeamName;
+          const rosterText = (t.roster || []).map(r => `${r.name}${r.autoAssigned ? ' (Auto)' : ''}`).join(', ') || 'No picks';
+          return `
+            <div class="p-2.5 rounded-lg bg-[#11141B] border ${isMine ? 'border-cyan-400/35' : 'border-white/[0.06]'} space-y-1">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-semibold text-zinc-100">#${t.rank} ${t.name} (${t.captainName})${isMine ? ' <span class="text-cyan-400 font-mono text-[10px]">(YOU)</span>' : ''}</span>
+                <span class="font-mono font-bold text-cyan-300">${t.totalPower} PTS • ${formatRupees(t.spentHalf)}</span>
+              </div>
+              <p class="text-[11px] text-zinc-400 truncate" title="${rosterText}">${rosterText}</p>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="p-3.5 rounded-xl vw-surface space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                ${statusBadge}
+                <span class="text-xs font-bold text-zinc-100">${match.universeName}</span>
+                <span class="font-mono text-[10px] text-zinc-500">ROOM ${match.roomId}</span>
+              </div>
+              <span class="text-[11px] font-mono text-zinc-500">${formatRelativeAge(match.timestamp)}</span>
+            </div>
+            <div class="space-y-1.5">${teamsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.toggleMatchHistory = () => {
+      const panel = document.getElementById('matchHistoryPanel');
+      const chevron = document.getElementById('historyChevron');
+      if (!panel) return;
+      renderMatchHistory();
+      const willShow = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willShow);
+      if (chevron) chevron.textContent = willShow ? '▴' : '▾';
+    };
+
+    window.clearMatchHistory = () => {
+      try {
+        localStorage.removeItem(MATCH_HISTORY_KEY);
+      } catch (_) {}
+      renderMatchHistory();
+      showToast('Cleared 24h match history.', 'info');
+    };
+
     function setActivePlayerName(name) {
       local.playerName = name;
       document.getElementById('playerNameInput').value = name;
@@ -1792,6 +2447,7 @@
       document.getElementById('welcomeActiveName').textContent = name;
       document.getElementById('captainNameStep').classList.add('hidden');
       document.getElementById('roomActionCards').classList.remove('hidden');
+      renderMatchHistory();
     }
 
     window.confirmPlayerName = () => {
@@ -1800,7 +2456,7 @@
         showToast('Please enter your Captain Name first!', 'error');
         return;
       }
-      localStorage.setItem('vw_player_name', raw);
+      savePlayerProfile(raw);
       sessionStorage.setItem('vw_player_name', raw);
       setActivePlayerName(raw);
       playTone(520, 0.1, 'triangle', 0.1);
@@ -1858,6 +2514,7 @@
 
     window.handleCreateRoom = () => {
       if (!local.playerName) return confirmPlayerName();
+      document.getElementById('roomClosedBanner')?.classList.add('hidden');
       sessionStorage.removeItem('vw_active_room');
       local.roomId = null;
       local.roomData = null;
@@ -1946,6 +2603,10 @@
         showJoinError(`Room "${code}" not found. Check the Room ID and try again.`);
         return;
       }
+      if (room.status === 'CLOSED') {
+        showJoinError('This room was closed by the host.');
+        return;
+      }
       if (room.status === 'AUCTION') {
         showJoinError('Room already started — you cannot join an auction that is already in progress.');
         return;
@@ -1955,6 +2616,7 @@
         return;
       }
 
+      document.getElementById('roomClosedBanner')?.classList.add('hidden');
       const players = [...(room.players || [])];
       if (!players.some(p => p.uid === currentUser.uid)) {
         players.push({ uid: currentUser.uid, name: local.playerName });
@@ -1966,7 +2628,39 @@
       subscribeToRoom(code);
     };
 
-    window.leaveRoomToWelcome = () => {
+    function isVerifiedRoomHost(room = local.roomData) {
+      return Boolean(room && currentUser && room.hostUid && room.hostUid === currentUser.uid);
+    }
+
+    function ensureRoomBackGuard(roomId) {
+      if (!roomId) return;
+      try {
+        if (window.history.state?.vwRoomGuard !== roomId) {
+          window.history.pushState({ vwRoomGuard: roomId }, '', window.location.href);
+        }
+      } catch (_) {}
+    }
+
+    function clearRoomBackGuard() {
+      try {
+        if (window.history.state?.vwRoomGuard) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } catch (_) {}
+    }
+
+    function showRoomClosedNotice(room) {
+      const msg = `Room ${room.roomId} was closed by the host${room.hostName ? ` (${room.hostName})` : ''}. All participants have been disconnected.`;
+      const banner = document.getElementById('roomClosedBanner');
+      const textEl = document.getElementById('roomClosedBannerText');
+      if (banner && textEl) {
+        textEl.textContent = msg;
+        banner.classList.remove('hidden');
+      }
+      showToast('The host has closed the room.', 'error');
+    }
+
+    function cleanupRoomSession() {
       clearAIHostLobbyCountdown();
       clearTimeout(local.aiTimeout);
       stopTimerLoop();
@@ -1978,15 +2672,223 @@
       local.roomId = null;
       local.roomData = null;
       local.lastRevealedSerial = null;
+      local.exitInFlight = false;
+      closeRoomExitModal();
+      closeSkipToEndModal();
+      clearRoomBackGuard();
       document.getElementById('headerRoomBadge').classList.add('hidden');
       document.getElementById('leaveRoomBtn').classList.add('hidden');
+      renderMatchHistory();
       showScreen('welcomeScreen');
+    }
+
+    window.leaveRoomToWelcome = cleanupRoomSession;
+
+    window.requestRoomExit = () => {
+      // If user is only in local Room Setup before creating a room, exit directly
+      if (!local.roomId || !local.roomData || local.roomData.status === 'CLOSED') {
+        cleanupRoomSession();
+        return;
+      }
+
+      const modal = document.getElementById('roomExitConfirmModal');
+      if (!modal || !modal.classList.contains('hidden')) {
+        return; // Deduplicate: already showing exit confirmation dialog
+      }
+
+      const host = isVerifiedRoomHost(local.roomData);
+      const badgeEl = document.getElementById('roomExitRoleBadge');
+      const titleEl = document.getElementById('roomExitModalTitle');
+      const msgEl = document.getElementById('roomExitModalMessage');
+      const confirmBtn = document.getElementById('roomExitConfirmBtn');
+
+      if (host) {
+        badgeEl.textContent = 'Room Host';
+        badgeEl.className = 'inline-block px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-rose-500/15 text-rose-300 border border-rose-500/35';
+        titleEl.textContent = 'Are you sure you want to close the room?';
+        msgEl.textContent = 'Closing this room will end the session for all participants. Everyone currently connected to this room will be disconnected.';
+        confirmBtn.textContent = 'Close Room';
+        confirmBtn.className = 'vw-btn vw-btn-danger-solid px-5 py-2.5 rounded-lg disabled:opacity-50 text-xs font-bold';
+      } else {
+        badgeEl.textContent = 'Joined Player';
+        badgeEl.className = 'inline-block px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-amber-500/15 text-amber-300 border border-amber-500/35';
+        titleEl.textContent = 'Are you sure you want to leave the room?';
+        msgEl.textContent = 'You will be disconnected from this auction room. Other participants can continue playing.';
+        confirmBtn.textContent = 'Leave Room';
+        confirmBtn.className = 'vw-btn vw-btn-amber-solid px-5 py-2.5 rounded-lg disabled:opacity-50 text-xs font-bold';
+      }
+
+      confirmBtn.disabled = false;
+      modal.classList.remove('hidden');
     };
+
+    window.closeRoomExitModal = () => {
+      const modal = document.getElementById('roomExitConfirmModal');
+      if (modal) modal.classList.add('hidden');
+      if (local.roomId && local.roomData && local.roomData.status !== 'CLOSED' && !local.exitInFlight) {
+        ensureRoomBackGuard(local.roomId);
+      }
+    };
+
+    async function closeRoomAsHost(roomId) {
+      const res = await mutateRoom(roomId, (room) => {
+        // Authoritative host identity verification against room ownership
+        if (!currentUser || room.hostUid !== currentUser.uid) {
+          return { reason: 'unauthorized_not_host' };
+        }
+        if (room.status === 'CLOSED') {
+          return { reason: 'already_closed' };
+        }
+        return {
+          patch: {
+            status: 'CLOSED',
+            closedAt: Date.now(),
+            closedByUid: currentUser.uid,
+            closedReason: 'host_closed',
+            logs: [
+              { text: `🛑 Host (${local.playerName || room.hostName}) closed the room.`, type: 'info', time: nowTime() },
+              ...(room.logs || []),
+            ].slice(0, 40),
+          },
+          meta: { closed: true },
+        };
+      });
+      return res;
+    }
+
+    async function leaveRoomAsPlayer(roomId) {
+      const res = await mutateRoom(roomId, (room) => {
+        if (!currentUser || room.hostUid === currentUser.uid) {
+          return { reason: 'host_cannot_player_leave' };
+        }
+        if (room.status === 'CLOSED') {
+          return { reason: 'already_closed' };
+        }
+
+        const updatedPlayers = (room.players || []).filter(p => p.uid !== currentUser.uid);
+        const updatedTeams = (room.teams || []).map(t => {
+          if (t.captainUid !== currentUser.uid) return t;
+          if (room.status === 'LOBBY') {
+            return { ...t, captainUid: null, captainName: null, isAI: false };
+          }
+          if (room.status === 'AUCTION') {
+            // Hand team over to AI so auction continues uninterrupted for remaining players
+            return {
+              ...t,
+              captainUid: null,
+              isAI: true,
+              captainName: `${t.captainName || local.playerName || t.name} (Auto)`,
+            };
+          }
+          return { ...t, captainUid: null };
+        });
+
+        const leaverName = local.playerName || 'Player';
+        return {
+          patch: {
+            players: updatedPlayers,
+            teams: updatedTeams,
+            logs: [
+              { text: `👋 ${leaverName} left the room.`, type: 'info', time: nowTime() },
+              ...(room.logs || []),
+            ].slice(0, 40),
+          },
+          meta: { left: true },
+        };
+      });
+      return res;
+    }
+
+    window.confirmRoomExit = async () => {
+      if (local.exitInFlight) return;
+      const roomId = local.roomId;
+      const roomSnapshot = local.roomData;
+      if (!roomId || !roomSnapshot) {
+        cleanupRoomSession();
+        return;
+      }
+
+      const confirmBtn = document.getElementById('roomExitConfirmBtn');
+      local.exitInFlight = true;
+      if (confirmBtn) confirmBtn.disabled = true;
+
+      try {
+        const host = isVerifiedRoomHost(roomSnapshot);
+        if (host) {
+          const res = await closeRoomAsHost(roomId);
+          if (!res.applied && res.reason === 'unauthorized_not_host') {
+            showToast('Only the Room Host can close this room.', 'error');
+            closeRoomExitModal();
+            local.exitInFlight = false;
+            return;
+          }
+          cleanupRoomSession();
+          showToast('Room closed for all participants.', 'info');
+        } else {
+          await leaveRoomAsPlayer(roomId);
+          cleanupRoomSession();
+          showToast('You left the room.', 'info');
+        }
+      } catch (_) {
+        cleanupRoomSession();
+        showToast('Disconnected from room.', 'info');
+      } finally {
+        local.exitInFlight = false;
+        if (confirmBtn) confirmBtn.disabled = false;
+      }
+    };
+
+    window.addEventListener('popstate', () => {
+      if (!local.roomId || !local.roomData || local.roomData.status === 'CLOSED') {
+        if (local.activeScreen === 'creditsScreen') {
+          closeCreditsPage();
+        } else if (local.activeScreen === 'lobbyScreen' && !local.roomId) {
+          cleanupRoomSession();
+        }
+        return;
+      }
+
+      // Re-arm guard immediately so browser/Android Back never bypasses confirmation
+      ensureRoomBackGuard(local.roomId);
+
+      if (local.activeScreen === 'creditsScreen') {
+        closeCreditsPage();
+        return;
+      }
+
+      requestRoomExit();
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (local.roomId && local.roomData && local.roomData.status !== 'CLOSED' && !local.exitInFlight) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const exitModal = document.getElementById('roomExitConfirmModal');
+        if (exitModal && !exitModal.classList.contains('hidden')) {
+          closeRoomExitModal();
+        }
+      }
+    });
 
     // -------------------------------------------------------------------------
     // 7. MASTER ROOM SNAPSHOT ROUTER
     // -------------------------------------------------------------------------
     function handleRoomSnapshot(room) {
+      if (!room) return;
+
+      if (room.status === 'CLOSED') {
+        if (!local.exitInFlight) {
+          showRoomClosedNotice(room);
+        }
+        cleanupRoomSession();
+        return;
+      }
+
       local.roomData = room;
 
       // Update Header Room Pill
@@ -1998,25 +2900,38 @@
       // Update Ambient Universe Glow
       const univ = UNIVERSES.find(u => u.id === room.rules.universeId) || UNIVERSES[0];
       document.getElementById('ambientBackdrop').style.background =
-        `radial-gradient(circle at 20% 15%, ${univ.glow}, transparent 48%), radial-gradient(circle at 80% 85%, rgba(139, 92, 246, 0.14), transparent 48%), #07090f`;
+        `radial-gradient(ellipse 65% 45% at 50% 0%, ${univ.glow}, transparent 65%), radial-gradient(ellipse 50% 40% at 85% 95%, rgba(139, 92, 246, 0.06), transparent 60%), #090A0D`;
 
       // Preload selected universe portraits in background
       preloadUniversePortraits(univ.id);
 
+      const viewingCredits = local.activeScreen === 'creditsScreen';
       if (room.status === 'LOBBY') {
         stopTimerLoop();
         clearTimeout(local.aiTimeout);
-        showScreen('lobbyScreen');
+        if (viewingCredits) {
+          local.returnScreen = 'lobbyScreen';
+        } else {
+          showScreen('lobbyScreen');
+        }
         renderLobby(room);
       } else if (room.status === 'AUCTION') {
         clearAIHostLobbyCountdown();
-        showScreen('auctionScreen');
+        if (viewingCredits) {
+          local.returnScreen = 'auctionScreen';
+        } else {
+          showScreen('auctionScreen');
+        }
         renderAuction(room);
       } else if (room.status === 'VERDICT') {
         clearAIHostLobbyCountdown();
         stopTimerLoop();
         clearTimeout(local.aiTimeout);
-        showScreen('verdictScreen');
+        if (viewingCredits) {
+          local.returnScreen = 'verdictScreen';
+        } else {
+          showScreen('verdictScreen');
+        }
         renderVerdict(room);
       }
     }
@@ -2071,22 +2986,28 @@
     function renderUniverseAndRules(rules, editable) {
       const univ = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
       document.getElementById('ambientBackdrop').style.background =
-        `radial-gradient(circle at 20% 15%, ${univ.glow}, transparent 48%), radial-gradient(circle at 80% 85%, rgba(139, 92, 246, 0.14), transparent 48%), #07090f`;
+        `radial-gradient(ellipse 65% 45% at 50% 0%, ${univ.glow}, transparent 65%), radial-gradient(ellipse 50% 40% at 85% 95%, rgba(139, 92, 246, 0.06), transparent 60%), #090A0D`;
 
       const grid = document.getElementById('universeGrid');
       grid.innerHTML = UNIVERSES.map(u => {
         const selected = u.id === rules.universeId;
         return `
           <button type="button" ${editable ? `onclick="hostSelectUniverse('${u.id}')"` : 'disabled'}
-            class="p-3 rounded-2xl text-left border transition ${
+            class="group relative p-3 pl-3.5 rounded-lg text-left border transition overflow-hidden ${
               selected
-                ? 'bg-slate-900 border-cyan-400 shadow-lg shadow-cyan-500/15'
-                : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+                ? 'bg-[#171D28] border-cyan-400/75 shadow-[0_0_0_1px_rgba(34,211,238,0.22)]'
+                : 'bg-[#0D1016] border-white/[0.08] hover:border-white/[0.18] hover:bg-[#131720]'
             } ${!editable ? 'cursor-default' : 'cursor-pointer'}">
-            <div class="flex items-center justify-between gap-1">
-              <span class="font-display text-xl text-white">${u.name}</span>
+            <span class="absolute left-0 inset-y-0 w-[3px] transition-opacity ${selected ? 'opacity-100' : 'opacity-55 group-hover:opacity-90'}" style="background:${u.accent}"></span>
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="font-display text-xl leading-none text-zinc-50 tracking-wide">${u.name}</span>
+              <span class="font-mono text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                selected
+                  ? 'bg-cyan-400/15 text-cyan-300 border border-cyan-400/35'
+                  : 'bg-white/[0.04] text-zinc-500 border border-white/[0.06]'
+              }">${u.characters.length}</span>
             </div>
-            <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.tagline}</p>
+            <p class="text-[11px] text-zinc-400 truncate mt-1">${u.tagline}</p>
           </button>
         `;
       }).join('');
@@ -2161,7 +3082,7 @@
 
       const badge = document.getElementById('lobbyStatusBadge');
       badge.textContent = 'Room Setup';
-      badge.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+      badge.className = 'px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-cyan-400/15 text-cyan-300 border border-cyan-400/35';
       document.getElementById('lobbyHostTag').textContent = `Host: ${local.playerName}`;
       document.getElementById('lobbyScreenTitle').textContent = 'CREATE AUCTION ROOM';
 
@@ -2170,7 +3091,7 @@
       document.getElementById('createRoomConfirmContainer').classList.remove('hidden');
 
       const configCol = document.getElementById('lobbyConfigCol');
-      configCol.className = 'lg:col-span-12 max-w-4xl mx-auto w-full space-y-6';
+      configCol.className = 'lg:col-span-12 max-w-4xl mx-auto w-full space-y-5';
 
       renderUniverseAndRules(rules, true);
     }
@@ -2182,7 +3103,7 @@
 
       const badge = document.getElementById('lobbyStatusBadge');
       badge.textContent = 'Lobby Open';
-      badge.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      badge.className = 'px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-emerald-400/15 text-emerald-300 border border-emerald-400/35';
       document.getElementById('lobbyHostTag').textContent = `Hosted by ${room.hostName}`;
       document.getElementById('lobbyScreenTitle').textContent = 'PRE-AUCTION WAR ROOM';
 
@@ -2192,7 +3113,7 @@
       document.getElementById('createRoomConfirmContainer').classList.add('hidden');
 
       const configCol = document.getElementById('lobbyConfigCol');
-      configCol.className = 'lg:col-span-7 space-y-6';
+      configCol.className = 'lg:col-span-7 space-y-5';
 
       document.getElementById('lobbyPlayersCount').textContent = `${room.players.length} Player${room.players.length === 1 ? '' : 's'} in Lobby`;
 
@@ -2215,9 +3136,9 @@
 
         let captainLabelHtml = '';
         if (claimedByHuman) {
-          captainLabelHtml = `Captain: <span class="text-white">${t.captainName}</span>`;
+          captainLabelHtml = `Captain: <span class="text-zinc-100">${t.captainName}</span>`;
         } else if (isAI) {
-          captainLabelHtml = `Captain: <span class="text-indigo-300">${t.captainName || `AI Bot ${idx + 1}`}</span> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">AI Bot</span>`;
+          captainLabelHtml = `Captain: <span class="text-violet-300">${t.captainName || `AI Bot ${idx + 1}`}</span> <span class="ml-1 px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-violet-500/15 text-violet-300 border border-violet-400/35">AI Bot</span>`;
         } else {
           captainLabelHtml = `<span class="text-amber-300/90 italic">Waiting for player to join...</span>`;
         }
@@ -2225,21 +3146,21 @@
         let actionBtn = '';
         if (!aiHosted) {
           if (isMine) {
-            actionBtn = `<button onclick="claimTeamSlot(${t.id}, false)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300">Leave Slot</button>`;
+            actionBtn = `<button onclick="claimTeamSlot(${t.id}, false)" class="vw-btn vw-btn-secondary px-3 py-1.5 rounded-lg text-[11px] font-bold">Leave Slot</button>`;
           } else if (!claimedByHuman && !isAI) {
-            actionBtn = `<button onclick="claimTeamSlot(${t.id}, true)" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-[11px] font-bold text-cyan-200">Claim Captain</button>`;
+            actionBtn = `<button onclick="claimTeamSlot(${t.id}, true)" class="vw-btn px-3 py-1.5 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-400/40 text-[11px] font-bold text-cyan-200">Claim Captain</button>`;
           } else if (isAI && host) {
-            actionBtn = `<button onclick="removeAISlot(${t.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300">Remove AI</button>`;
+            actionBtn = `<button onclick="removeAISlot(${t.id})" class="vw-btn vw-btn-secondary px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Remove AI</button>`;
           }
         }
         return `
-          <div class="p-3.5 rounded-2xl bg-slate-900/90 border ${isMine ? color.border : 'border-slate-800'} flex items-center justify-between gap-2">
+          <div class="p-3.5 rounded-lg vw-surface-inset border ${isMine ? color.border : 'border-white/[0.07]'} flex items-center justify-between gap-2">
             <div>
               <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${color.badge}">${t.name}</span>
-                ${isMine ? '<span class="text-[10px] font-bold uppercase text-emerald-300">(You)</span>' : ''}
+                <span class="px-2 py-0.5 rounded font-mono text-[10px] font-extrabold ${color.badge}">${t.name}</span>
+                ${isMine ? '<span class="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400">(You)</span>' : ''}
               </div>
-              <p class="text-xs font-semibold text-slate-200 mt-1">
+              <p class="text-xs font-semibold text-zinc-300 mt-1.5">
                 ${captainLabelHtml}
               </p>
             </div>
@@ -2394,7 +3315,7 @@
     // -------------------------------------------------------------------------
     function renderMysteryAvatarHTML(sizeClass = 'w-7 h-7', textClass = 'text-xl') {
       return `
-        <div class="${sizeClass} bg-gradient-to-br from-violet-900/90 via-slate-900 to-slate-950 border border-violet-500/40 shrink-0 flex items-center justify-center font-display ${textClass} text-violet-300">
+        <div class="${sizeClass} bg-gradient-to-br from-[#1B162C] via-[#12131A] to-[#0B0D12] border border-violet-400/35 shrink-0 flex items-center justify-center font-display ${textClass} text-violet-300">
           ?
         </div>
       `;
@@ -2431,6 +3352,7 @@
 
       await patchRoom(local.roomId, {
         status: 'AUCTION',
+        matchId: generateRoomId() + '_' + Date.now(),
         rules,
         teams,
         pool,
@@ -2482,24 +3404,26 @@
       document.getElementById('hostArenaControls').classList.toggle('hidden', !host);
       if (host) {
         const pauseBtn = document.getElementById('hostPauseResumeBtn');
-        pauseBtn.textContent = auction.isPaused ? '▶ Resume Auction' : '⏸ Pause Auction';
+        pauseBtn.innerHTML = auction.isPaused
+          ? `${vwIcon('play', 'w-3.5 h-3.5')}<span>Resume Auction</span>`
+          : `${vwIcon('pause', 'w-3.5 h-3.5')}<span>Pause Auction</span>`;
       }
 
       // Pool Queue Progress Strip
       const strip = document.getElementById('poolQueueStrip');
       strip.innerHTML = room.pool.map(item => {
-        let cls = 'bg-slate-900 border-slate-800 text-slate-500';
+        let cls = 'bg-[#0B0D12] border-white/[0.07] text-zinc-500';
         let label = `#${item.serial}`;
         if (item.status === 'ACTIVE') {
-          cls = 'bg-cyan-500/25 border-cyan-400 text-cyan-200 font-extrabold ring-2 ring-cyan-400/30';
+          cls = 'bg-cyan-400/15 border-cyan-400/70 text-cyan-200 font-bold';
           label = `#${item.serial} LIVE`;
         } else if (item.status === 'SOLD') {
-          cls = 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300';
+          cls = 'bg-emerald-400/10 border-emerald-400/30 text-emerald-300';
           label = `#${item.serial} ✓`;
         } else if (item.status === 'UNSOLD') {
-          cls = 'bg-slate-800/80 border-slate-700 text-slate-400 line-through';
+          cls = 'bg-[#14171F] border-white/[0.06] text-zinc-600 line-through';
         }
-        return `<span class="shrink-0 px-2.5 py-1 rounded-lg border font-mono text-[11px] ${cls}">${label}</span>`;
+        return `<span class="shrink-0 px-2.5 py-1 rounded-md border font-mono text-[11px] ${cls}">${label}</span>`;
       }).join('');
 
       // Phase: Between-Lot Result Banner vs Active Bidding Card
@@ -2516,11 +3440,11 @@
           ? (res.isBlind ? 'BLIND REVEAL • SOLD!' : 'SOLD!')
           : (res.isBlind ? 'BLIND LOT UNSOLD' : 'UNSOLD (SKIPPED)');
         badge.className = res.sold
-          ? 'inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-emerald-500/20 text-emerald-300'
-          : 'inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-slate-700 text-slate-300';
+          ? 'inline-block px-3 py-1 rounded font-mono text-[11px] font-bold uppercase tracking-[0.16em] bg-emerald-400/15 text-emerald-300 border border-emerald-400/35'
+          : 'inline-block px-3 py-1 rounded font-mono text-[11px] font-bold uppercase tracking-[0.16em] bg-white/[0.06] text-zinc-300 border border-white/[0.1]';
         document.getElementById('lotResultAvatar').innerHTML = hiddenUnsoldBlind
-          ? renderMysteryAvatarHTML('w-14 h-14 !rounded-2xl', 'text-2xl')
-          : renderCharacterAvatarHTML(res.char, 'w-14 h-14 !rounded-2xl', 'text-base');
+          ? renderMysteryAvatarHTML('w-16 h-16 !rounded-xl', 'text-2xl')
+          : renderCharacterAvatarHTML(res.char, 'w-16 h-16 !rounded-xl', 'text-base');
         document.getElementById('lotResultCharName').textContent = hiddenUnsoldBlind ? 'MYSTERY CHARACTER' : res.char.name;
         document.getElementById('lotResultDetail').textContent = res.sold
           ? `Drafted by ${res.teamName} for ${formatRupees(res.priceHalf)}`
@@ -2547,8 +3471,8 @@
           const roleBadge = document.getElementById('activeCharRoleBadge');
           roleBadge.textContent = isHiddenBlind ? 'BLIND LOT • HIDDEN UNTIL SOLD' : ch.role;
           roleBadge.className = isHiddenBlind
-            ? 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-violet-500/25 text-violet-200 border border-violet-500/40'
-            : 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300';
+            ? 'px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-wider bg-violet-500/20 text-violet-200 border border-violet-400/40'
+            : 'px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-white/[0.06] text-zinc-300 border border-white/[0.08]';
 
           document.getElementById('activeCharName').textContent = isHiddenBlind ? 'MYSTERY CHARACTER' : ch.name;
           document.getElementById('activeCharOvr').textContent = isHiddenBlind ? '??? OVR' : `${ch.ovr} OVR`;
@@ -2568,12 +3492,18 @@
             { key: 'ver', label: 'VER' },
             { key: 'dur', label: 'DUR' },
           ];
-          document.getElementById('activeCharStatsGrid').innerHTML = statLabels.map(s => `
-            <div class="p-2 rounded-xl bg-slate-900/90 border ${isHiddenBlind ? 'border-violet-500/30' : 'border-slate-800'}">
-              <p class="text-[10px] font-bold text-slate-400">${s.label}</p>
-              <p class="font-mono text-sm sm:text-base font-extrabold ${isHiddenBlind ? 'text-violet-300' : 'text-white'}">${isHiddenBlind ? '??' : ch.stats[s.key]}</p>
-            </div>
-          `).join('');
+          document.getElementById('activeCharStatsGrid').innerHTML = statLabels.map(s => {
+            const val = isHiddenBlind ? 0 : ch.stats[s.key];
+            return `
+              <div class="p-2.5 rounded-lg vw-surface-inset border ${isHiddenBlind ? 'border-violet-400/30' : 'border-white/[0.07]'} space-y-1.5">
+                <p class="font-mono text-[10px] font-bold tracking-wider text-zinc-400">${s.label}</p>
+                <p class="font-mono text-base sm:text-lg font-extrabold leading-none ${isHiddenBlind ? 'text-violet-300' : 'text-zinc-50'}">${isHiddenBlind ? '??' : val}</p>
+                <div class="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                  <div class="h-full ${isHiddenBlind ? 'bg-violet-400/40' : 'bg-cyan-400/80'}" style="width:${isHiddenBlind ? 100 : Math.min(100, val)}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
 
           // Highest Bid & Leader
           const leaderTeam = hasBid ? room.teams.find(t => t.id === auction.highestBidderId) : null;
@@ -2630,35 +3560,37 @@
         const isLeader = auction.highestBidderId === t.id && auction.phase === 'BIDDING';
         const hasPassed = auction.phase === 'BIDDING' && (auction.passedTeamIds || []).includes(t.id);
         const rosterHTML = t.roster.map(entry => `
-          <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-xl bg-slate-950/80 border border-slate-800/80">
+          <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg vw-surface-inset">
             <div class="flex items-center gap-2 min-w-0">
               ${renderCharacterAvatarHTML(entry.char, 'w-7 h-7', 'text-[10px]')}
-              <span class="text-xs font-semibold text-slate-200 truncate">${entry.char.name}</span>
+              <span class="text-xs font-semibold text-zinc-200 truncate">${entry.char.name}</span>
             </div>
-            <span class="font-mono text-[11px] font-bold text-emerald-300 shrink-0">${formatRupees(entry.priceHalf)}</span>
+            <span class="font-mono text-[11px] font-bold text-emerald-400 shrink-0">${formatRupees(entry.priceHalf)}</span>
           </div>
         `).join('');
 
         const emptySlots = Math.max(0, rules.squadSize - t.roster.length);
         const emptyHTML = Array.from({ length: emptySlots }).map(() => `
-          <div class="py-1.5 px-2.5 rounded-xl border border-dashed border-slate-800 text-[11px] text-slate-600 text-center">
+          <div class="py-1.5 px-2.5 rounded-lg border border-dashed border-white/[0.08] font-mono text-[10px] uppercase tracking-wider text-zinc-600 text-center">
             Empty Slot
           </div>
         `).join('');
 
         return `
-          <div class="glass-panel rounded-2xl p-4 border ${isLeader ? 'border-emerald-400 ring-2 ring-emerald-400/20' : (isMine ? color.border : 'border-slate-800')} space-y-2.5">
+          <div class="vw-surface rounded-xl p-4 border ${isLeader ? 'border-emerald-400/75 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : (isMine ? color.border : 'border-white/[0.08]')} space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${color.badge}">${t.name}</span>
-                  <span class="text-xs font-bold text-white">${t.captainName}</span>
-                  ${hasPassed ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-800 text-slate-400 border border-slate-700">Passed</span>' : ''}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded font-mono text-[10px] font-extrabold ${color.badge}">${t.name}</span>
+                  <span class="text-xs font-bold text-zinc-100 truncate">${t.captainName}</span>
+                  ${isMine ? '<span class="font-mono text-[9px] font-bold uppercase text-cyan-400">(YOU)</span>' : ''}
+                  ${isLeader ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-emerald-400/15 text-emerald-300 border border-emerald-400/35">Leading</span>' : ''}
+                  ${hasPassed ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-white/[0.05] text-zinc-400 border border-white/[0.08]">Passed</span>' : ''}
                 </div>
               </div>
-              <div class="text-right">
-                <p class="font-mono text-base font-extrabold text-emerald-400">${formatRupees(t.budgetHalf)}</p>
-                <p class="text-[10px] font-mono text-slate-400">${t.roster.length}/${rules.squadSize} Drafted</p>
+              <div class="text-right shrink-0">
+                <p class="font-mono text-base font-extrabold text-emerald-400 leading-none">${formatRupees(t.budgetHalf)}</p>
+                <p class="text-[10px] font-mono text-zinc-400 mt-1">${t.roster.length}/${rules.squadSize} Drafted</p>
               </div>
             </div>
             <div class="space-y-1.5">
@@ -2672,9 +3604,9 @@
       // Render Activity Feed
       const feed = document.getElementById('auctionActivityFeed');
       feed.innerHTML = (room.logs || []).slice(0, 15).map(l => `
-        <div class="flex items-center justify-between gap-2 text-slate-300 py-0.5 border-b border-slate-800/40">
+        <div class="flex items-center justify-between gap-2 text-zinc-300 py-1 border-b border-white/[0.05]">
           <span>${l.text}</span>
-          <span class="font-mono text-[10px] text-slate-500 shrink-0">${l.time || ''}</span>
+          <span class="font-mono text-[10px] text-zinc-500 shrink-0">${l.time || ''}</span>
         </div>
       `).join('');
 
@@ -2741,6 +3673,8 @@
         }
         if (timerBar) {
           timerBar.style.width = `${Math.min(100, (remaining / totalMs) * 100)}%`;
+          timerBar.classList.toggle('bg-rose-500', remaining <= 3000);
+          timerBar.classList.toggle('bg-cyan-400', remaining > 3000);
         }
 
         const wholeSec = Math.ceil(remaining / 1000);
@@ -3340,9 +4274,9 @@
       const room = local.roomData;
       const summary = document.getElementById('skipModalSquadSummary');
       summary.innerHTML = room.teams.map(t => `
-        <div class="flex items-center justify-between">
-          <span class="font-bold text-slate-200">${t.name} (${t.captainName})</span>
-          <span class="font-mono ${t.roster.length >= room.rules.squadSize ? 'text-emerald-400' : 'text-amber-300'}">
+        <div class="flex items-center justify-between py-0.5">
+          <span class="font-semibold text-zinc-200">${t.name} (${t.captainName})</span>
+          <span class="font-mono font-bold ${t.roster.length >= room.rules.squadSize ? 'text-emerald-400' : 'text-amber-300'}">
             ${t.roster.length} / ${room.rules.squadSize} Drafted
           </span>
         </div>
@@ -3403,42 +4337,46 @@
       const mvpCard = document.getElementById('verdictMvpCard');
       if (mvp) {
         mvpCard.innerHTML = `
-          ${renderCharacterAvatarHTML(mvp.char, 'w-14 h-14 !rounded-2xl', 'text-base')}
+          ${renderCharacterAvatarHTML(mvp.char, 'w-14 h-14 !rounded-xl', 'text-base')}
           <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-300">⭐ Tournament MVP</span>
-            <h4 class="font-display text-2xl text-white">${mvp.char.name} (${mvp.char.ovr} OVR)</h4>
-            <p class="text-xs text-slate-400">Drafted by <strong class="text-slate-200">${mvp.teamName}</strong> for ${formatRupees(mvp.priceHalf)}</p>
+            <span class="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-400">${vwIcon('star', 'w-3 h-3')} Tournament MVP</span>
+            <h4 class="font-display text-2xl text-zinc-50 leading-tight mt-0.5">${mvp.char.name} (${mvp.char.ovr} OVR)</h4>
+            <p class="text-xs text-zinc-400 mt-0.5">Drafted by <strong class="text-zinc-200">${mvp.teamName}</strong> for <span class="font-mono text-zinc-200">${formatRupees(mvp.priceHalf)}</span></p>
           </div>
         `;
       } else {
-        mvpCard.innerHTML = `<p class="text-xs text-slate-400">No characters were drafted in this match.</p>`;
+        mvpCard.innerHTML = `<p class="text-xs text-zinc-400">No characters were drafted in this match.</p>`;
       }
 
       const stealCard = document.getElementById('verdictStealCard');
       if (steal) {
         stealCard.innerHTML = `
-          ${renderCharacterAvatarHTML(steal.char, 'w-14 h-14 !rounded-2xl', 'text-base')}
+          ${renderCharacterAvatarHTML(steal.char, 'w-14 h-14 !rounded-xl', 'text-base')}
           <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-300">💎 Best Value Steal</span>
-            <h4 class="font-display text-2xl text-white">${steal.char.name} (${steal.char.ovr} OVR)</h4>
-            <p class="text-xs text-slate-400">Snagged by <strong class="text-slate-200">${steal.teamName}</strong> for just ${formatRupees(steal.priceHalf)}</p>
+            <span class="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">${vwIcon('diamond', 'w-3 h-3')} Best Value Steal</span>
+            <h4 class="font-display text-2xl text-zinc-50 leading-tight mt-0.5">${steal.char.name} (${steal.char.ovr} OVR)</h4>
+            <p class="text-xs text-zinc-400 mt-0.5">Snagged by <strong class="text-zinc-200">${steal.teamName}</strong> for just <span class="font-mono text-emerald-300">${formatRupees(steal.priceHalf)}</span></p>
           </div>
         `;
       } else {
-        stealCard.innerHTML = `<p class="text-xs text-slate-400">No value steal recorded.</p>`;
+        stealCard.innerHTML = `<p class="text-xs text-zinc-400">No value steal recorded.</p>`;
       }
 
       // Render Ranked Team Cards
       document.getElementById('verdictTeamsGrid').innerHTML = scoredTeams.map((t, rankIdx) => {
         const color = TEAM_COLORS[t.origIdx % TEAM_COLORS.length];
-        const medal = rankIdx === 0 ? '🥇 #1 CHAMPION' : (rankIdx === 1 ? '🥈 #2 RUNNER-UP' : `🏅 #${rankIdx + 1}`);
+        const medal = rankIdx === 0
+          ? `<span class="inline-flex items-center gap-1 text-amber-300">${vwIcon('trophy', 'w-3.5 h-3.5')} #1 CHAMPION</span>`
+          : (rankIdx === 1
+            ? `<span class="inline-flex items-center gap-1 text-zinc-300">${vwIcon('award', 'w-3.5 h-3.5')} #2 RUNNER-UP</span>`
+            : `<span class="inline-flex items-center gap-1 text-zinc-400">#${rankIdx + 1}</span>`);
         const rosterRows = t.roster.length
           ? t.roster.map(r => `
-              <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-xl bg-slate-950/80 border border-slate-800/80">
+              <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg vw-surface-inset">
                 <div class="flex items-center gap-2 min-w-0">
                   ${renderCharacterAvatarHTML(r.char, 'w-7 h-7', 'text-[10px]')}
-                  <span class="text-xs font-semibold text-white truncate">${r.char.name}</span>
-                  ${r.autoAssigned ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-violet-500/20 text-violet-300 border border-violet-500/30 shrink-0">Auto</span>' : ''}
+                  <span class="text-xs font-semibold text-zinc-100 truncate">${r.char.name}</span>
+                  ${r.autoAssigned ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-violet-500/15 text-violet-300 border border-violet-400/30 shrink-0">Auto</span>' : ''}
                 </div>
                 <div class="flex items-center gap-2 shrink-0 font-mono text-[11px]">
                   <span class="text-amber-300">${r.char.ovr}</span>
@@ -3446,18 +4384,18 @@
                 </div>
               </div>
             `).join('')
-          : `<p class="text-xs text-slate-500 italic py-2">No characters drafted.</p>`;
+          : `<p class="text-xs text-zinc-500 italic py-2">No characters drafted.</p>`;
 
         return `
-          <div class="glass-panel rounded-3xl p-5 border ${rankIdx === 0 ? 'border-amber-400/60' : 'border-slate-800'} space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold tracking-wider ${rankIdx === 0 ? 'text-amber-300' : 'text-slate-400'}">${medal}</span>
+          <div class="vw-surface rounded-xl p-5 border ${rankIdx === 0 ? 'border-amber-400/55 shadow-[0_0_0_1px_rgba(245,158,11,0.18)]' : 'border-white/[0.08]'} space-y-3">
+            <div class="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
+              <span class="font-mono text-[11px] font-bold tracking-wider">${medal}</span>
               <span class="font-mono text-sm font-extrabold text-cyan-300">${t.totalPower} PTS</span>
             </div>
             <div>
-              <span class="px-2.5 py-0.5 rounded text-[11px] font-extrabold ${color.badge}">${t.name}</span>
-              <h4 class="text-base font-bold text-white mt-1">${t.captainName}</h4>
-              <p class="text-[11px] text-slate-400">Spent ${formatRupees(t.spentHalf)} • Left ${formatRupees(t.budgetHalf)}</p>
+              <span class="px-2 py-0.5 rounded font-mono text-[10px] font-extrabold ${color.badge}">${t.name}</span>
+              <h4 class="text-base font-bold text-zinc-50 mt-1.5">${t.captainName}</h4>
+              <p class="font-mono text-[11px] text-zinc-400 mt-0.5">Spent ${formatRupees(t.spentHalf)} • Left ${formatRupees(t.budgetHalf)}</p>
             </div>
             <div class="space-y-1.5 pt-1">${rosterRows}</div>
           </div>
@@ -3476,9 +4414,9 @@
         const bestTeam = [...scoredTeams].sort((a, b) => b.totals[cat.key] - a.totals[cat.key])[0];
         return `
           <tr>
-            <td class="py-2.5 px-3 font-semibold text-slate-200">${cat.label}</td>
-            <td class="py-2.5 px-3 font-bold text-cyan-300">${bestTeam.name} (${bestTeam.captainName})</td>
-            <td class="py-2.5 px-3 font-mono font-bold text-amber-300">${bestTeam.totals[cat.key]}</td>
+            <td class="py-3 px-3 font-medium text-zinc-200">${cat.label}</td>
+            <td class="py-3 px-3 font-semibold text-cyan-300">${bestTeam.name} <span class="text-zinc-400 font-normal">(${bestTeam.captainName})</span></td>
+            <td class="py-3 px-3 font-mono font-bold text-amber-300 text-right">${bestTeam.totals[cat.key]}</td>
           </tr>
         `;
       }).join('');
@@ -3488,6 +4426,8 @@
       document.getElementById('hostBackLobbyBtn').classList.toggle('hidden', !host);
       document.getElementById('aiHostPlayAgainBtn').classList.toggle('hidden', !aiHosted);
       document.getElementById('guestVerdictWait').classList.toggle('hidden', host || aiHosted);
+
+      saveMatchToHistory(room, scoredTeams, mvp, steal);
     }
 
     window.hostBackToLobby = async () => {
@@ -3519,21 +4459,300 @@
     };
 
     // -------------------------------------------------------------------------
-    // 14. INITIALIZE ON WINDOW LOAD
+    // 14. CENTRALIZED CREDITS & FOOTER NAVIGATION MODULE
+    // -------------------------------------------------------------------------
+    const FRANCHISE_CREDITS = [
+      {
+        universeId: 'mcu',
+        title: 'Marvel Cinematic Universe (MCU)',
+        category: 'Marvel & DC',
+        creators: 'Stan Lee, Jack Kirby, Steve Ditko & Marvel Comics Creators',
+        studioPublisher: 'Marvel Studios / Marvel Comics',
+        rightsHolder: 'The Walt Disney Company (Marvel Entertainment)',
+        note: 'Film & comic universe characters and lore belong to Marvel Studios and Disney.',
+      },
+      {
+        universeId: 'dcu',
+        title: 'DC Universe (DCU)',
+        category: 'Marvel & DC',
+        creators: 'Jerry Siegel, Joe Shuster, Bob Kane, Bill Finger, William Moulton Marston & DC Creators',
+        studioPublisher: 'DC Studios / DC Comics',
+        rightsHolder: 'Warner Bros. Discovery (DC Entertainment)',
+        note: 'Characters, titles, and DC media properties belong to DC Comics and Warner Bros. Discovery.',
+      },
+      {
+        universeId: 'xmen',
+        title: 'X-Men',
+        category: 'Marvel & DC',
+        creators: 'Stan Lee, Jack Kirby & X-Men Comic Creators',
+        studioPublisher: 'Marvel Comics / Marvel Studios',
+        rightsHolder: 'The Walt Disney Company (Marvel Entertainment)',
+        note: 'Mutant characters, comics, and screen adaptations belong to Marvel and Disney.',
+      },
+      {
+        universeId: 'theboys',
+        title: 'The Boys',
+        category: 'Indie & Series',
+        creators: 'Garth Ennis & Darick Robertson',
+        studioPublisher: 'Sony Pictures Television & Amazon MGM Studios / Dynamite Entertainment',
+        rightsHolder: 'Garth Ennis, Darick Robertson, Dynamite Entertainment & Amazon MGM Studios',
+        note: 'Creator-owned comic series published by Dynamite Entertainment; TV series by Sony & Amazon MGM.',
+      },
+      {
+        universeId: 'naruto',
+        title: 'Naruto',
+        category: 'Anime & Manga',
+        creators: 'Masashi Kishimoto',
+        studioPublisher: 'Studio Pierrot / Shueisha (Weekly Shōnen Jump)',
+        rightsHolder: 'Masashi Kishimoto / Shueisha / TV Tokyo / Pierrot',
+        note: 'Manga serialized by Shueisha; anime series produced by Studio Pierrot.',
+      },
+      {
+        universeId: 'bleach',
+        title: 'Bleach',
+        category: 'Anime & Manga',
+        creators: 'Tite Kubo',
+        studioPublisher: 'Studio Pierrot / Shueisha (Weekly Shōnen Jump)',
+        rightsHolder: 'Tite Kubo / Shueisha / TV Tokyo / Dentsu / Pierrot',
+        note: 'Manga serialized by Shueisha; anime adaptation produced by Studio Pierrot.',
+      },
+      {
+        universeId: 'onepiece',
+        title: 'One Piece',
+        category: 'Anime & Manga',
+        creators: 'Eiichiro Oda',
+        studioPublisher: 'Toei Animation / Shueisha (Weekly Shōnen Jump)',
+        rightsHolder: 'Eiichiro Oda / Shueisha / Toei Animation',
+        note: 'Manga serialized by Shueisha; anime adaptation produced by Toei Animation.',
+      },
+      {
+        universeId: 'blackclover',
+        title: 'Black Clover',
+        category: 'Anime & Manga',
+        creators: 'Yūki Tabata',
+        studioPublisher: 'Studio Pierrot / Shueisha (Weekly Shōnen Jump)',
+        rightsHolder: 'Yūki Tabata / Shueisha / TV Tokyo / Black Clover Project',
+        note: 'Manga serialized by Shueisha; anime adaptation produced by Studio Pierrot.',
+      },
+      {
+        universeId: 'jjk',
+        title: 'Jujutsu Kaisen',
+        category: 'Anime & Manga',
+        creators: 'Gege Akutami',
+        studioPublisher: 'MAPPA / Shueisha (Weekly Shōnen Jump)',
+        rightsHolder: 'Gege Akutami / Shueisha / Jujutsu Kaisen Project',
+        note: 'Manga serialized by Shueisha; anime adaptation produced by MAPPA.',
+      },
+      {
+        universeId: 'demonslayer',
+        title: 'Demon Slayer (Kimetsu no Yaiba)',
+        category: 'Anime & Manga',
+        creators: 'Koyoharu Gotouge',
+        studioPublisher: 'ufotable / Shueisha (Weekly Shōnen Jump)',
+        rightsHolder: 'Koyoharu Gotouge / Shueisha / Aniplex / ufotable',
+        note: 'Manga serialized by Shueisha; anime adaptation produced by ufotable.',
+      },
+      {
+        universeId: 'dragonball',
+        title: 'Dragon Ball',
+        category: 'Anime & Manga',
+        creators: 'Akira Toriyama',
+        studioPublisher: 'Toei Animation / Bird Studio / Shueisha',
+        rightsHolder: 'Bird Studio / Shueisha / Toei Animation',
+        note: 'Created by Akira Toriyama (Bird Studio) & Shueisha; anime produced by Toei Animation.',
+      },
+      {
+        universeId: 'onepunchman',
+        title: 'One Punch Man',
+        category: 'Anime & Manga',
+        creators: 'ONE & Yusuke Murata',
+        studioPublisher: 'Madhouse (S1), J.C.Staff (S2) / Shueisha (Tonari no Young Jump)',
+        rightsHolder: 'ONE & Yusuke Murata / Shueisha / Hero Association HQ',
+        note: 'Created by ONE and illustrated by Yusuke Murata; anime produced by Madhouse and J.C.Staff.',
+      },
+    ];
+
+    const CREDIT_CATEGORIES = ['All', 'Anime & Manga', 'Marvel & DC', 'Indie & Series'];
+
+    function renderFranchiseCreditCard(credit) {
+      const univ = UNIVERSES.find(u => u.id === credit.universeId);
+      const rosterCount = univ ? univ.characters.length : 24;
+      const tagline = univ ? univ.tagline : '';
+
+      return `
+        <article class="vw-surface rounded-xl p-5 hover:border-white/[0.16] transition flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-wider bg-white/[0.06] text-cyan-300 border border-white/[0.1]">
+                  ${credit.category}
+                </span>
+                <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-[#0B0D12] text-zinc-400 border border-white/[0.06]">
+                  ${rosterCount} Characters
+                </span>
+              </div>
+              <h4 class="font-display text-2xl text-zinc-50 mt-2.5 leading-tight">${credit.title}</h4>
+              ${tagline ? `<p class="text-[11px] text-zinc-400 mt-0.5">${tagline}</p>` : ''}
+            </div>
+
+            <dl class="space-y-2 text-xs border-t border-white/[0.06] pt-3">
+              <div>
+                <dt class="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Creators</dt>
+                <dd class="text-zinc-200 font-medium mt-0.5">${credit.creators}</dd>
+              </div>
+              <div>
+                <dt class="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Studio / Publisher</dt>
+                <dd class="text-zinc-300 mt-0.5">${credit.studioPublisher}</dd>
+              </div>
+              <div>
+                <dt class="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Rights Holder</dt>
+                <dd class="text-cyan-300/90 mt-0.5">${credit.rightsHolder}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <p class="text-[11px] text-zinc-400 leading-relaxed pt-2.5 border-t border-white/[0.06]">
+            ${credit.note}
+          </p>
+        </article>
+      `;
+    }
+
+    function renderCreditsPage() {
+      const filtersEl = document.getElementById('creditsCategoryFilters');
+      const gridEl = document.getElementById('creditsFranchiseGrid');
+      const countEl = document.getElementById('creditsCountDisplay');
+      if (!filtersEl || !gridEl) return;
+
+      const activeCat = CREDIT_CATEGORIES.includes(local.creditsCategory) ? local.creditsCategory : 'All';
+
+      filtersEl.innerHTML = CREDIT_CATEGORIES.map(cat => {
+        const count = cat === 'All'
+          ? FRANCHISE_CREDITS.length
+          : FRANCHISE_CREDITS.filter(c => c.category === cat).length;
+        const active = cat === activeCat;
+        return `
+          <button type="button" onclick="setCreditsCategory('${cat}')"
+            class="vw-btn px-3.5 py-2 rounded-lg text-xs font-bold border ${
+              active
+                ? 'bg-cyan-400/15 text-cyan-200 border-cyan-400/60'
+                : 'bg-[#12151C] text-zinc-400 border-white/[0.08] hover:border-white/[0.16] hover:text-zinc-100'
+            }">
+            <span>${cat}</span>
+            <span class="font-mono text-[10px] opacity-80">(${count})</span>
+          </button>
+        `;
+      }).join('');
+
+      const filtered = activeCat === 'All'
+        ? FRANCHISE_CREDITS
+        : FRANCHISE_CREDITS.filter(c => c.category === activeCat);
+
+      if (countEl) countEl.textContent = String(filtered.length);
+      gridEl.innerHTML = filtered.map(renderFranchiseCreditCard).join('');
+    }
+
+    window.setCreditsCategory = (category) => {
+      local.creditsCategory = CREDIT_CATEGORIES.includes(category) ? category : 'All';
+      renderCreditsPage();
+    };
+
+    window.openCreditsPage = () => {
+      if (local.activeScreen !== 'creditsScreen') {
+        local.returnScreen = local.activeScreen || 'welcomeScreen';
+      }
+      renderCreditsPage();
+      showScreen('creditsScreen');
+      try {
+        if (window.location.hash !== '#credits') {
+          history.replaceState(null, '', '#credits');
+        }
+      } catch (_) {}
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.closeCreditsPage = () => {
+      let target = local.returnScreen || 'welcomeScreen';
+      if (local.roomData) {
+        if (local.roomData.status === 'LOBBY') target = 'lobbyScreen';
+        else if (local.roomData.status === 'AUCTION') target = 'auctionScreen';
+        else if (local.roomData.status === 'VERDICT') target = 'verdictScreen';
+      }
+      showScreen(target);
+      try {
+        if (window.location.hash === '#credits') {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } catch (_) {}
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const FOOTER_INFO_CONTENT = {
+      about: {
+        title: 'ABOUT VERSE WARS',
+        body: `
+          <p><strong>VERSE WARS</strong> is a real-time multiplayer squad auction arena built by independent developer <strong>RAGHU RAM</strong>.</p>
+          <p>Pick any of 12 iconic universes, compete against friends or AI captains under a shared budget, and draft the ultimate squad before the countdown hits zero.</p>
+        `,
+      },
+      howToPlay: {
+        title: 'HOW TO PLAY',
+        body: `
+          <p><strong>1. Set Captain Name:</strong> Enter your name once—your profile and match history are saved locally for 24 hours.</p>
+          <p><strong>2. Create or Join a Room:</strong> Choose a universe, team count, squad size, pool size, budget, timer, and optional Blind Bidding lots (1–3).</p>
+          <p><strong>3. Live Bidding &amp; Pass:</strong> Bid sequentially on each lot or click <em>Pass</em>. Lots auto-resolve immediately when all contenders pass.</p>
+          <p><strong>4. Battle Verdict:</strong> Squads are ranked by composite power (OVR + tactical synergy) with MVP &amp; Best Value Steal awards.</p>
+        `,
+      },
+      faq: {
+        title: 'FREQUENTLY ASKED QUESTIONS',
+        body: `
+          <p><strong>What are Blind Bidding Lots?</strong> Mystery characters whose name, portrait, and stats stay hidden throughout bidding until sold to a team. Unsold blind lots are never auto-assigned.</p>
+          <p><strong>How long is my Captain Name &amp; Match History saved?</strong> Both are stored locally in your browser for 24 hours and automatically pruned afterward.</p>
+          <p><strong>Is VERSE WARS official?</strong> No—it is an unofficial, independent fan-created project. See the <button type="button" onclick="closeFooterInfo(); openCreditsPage();" class="text-cyan-300 underline font-semibold">Credits &amp; Disclaimer</button> page for full franchise acknowledgements.</p>
+        `,
+      },
+      contact: {
+        title: 'DEVELOPER CONTACT',
+        body: `
+          <p><strong>Creator &amp; Developer:</strong> RAGHU RAM</p>
+          <p><strong>Role:</strong> Independent Game Developer — Creator of VERSE WARS (2026)</p>
+          <p class="text-slate-400">For credits, attribution inquiries, or feedback regarding VERSE WARS, please reach out through the project repository where VERSE WARS is hosted.</p>
+        `,
+      },
+    };
+
+    window.openFooterInfo = (section) => {
+      const entry = FOOTER_INFO_CONTENT[section] || FOOTER_INFO_CONTENT.about;
+      document.getElementById('footerInfoTitle').textContent = entry.title;
+      document.getElementById('footerInfoBody').innerHTML = entry.body;
+      document.getElementById('footerInfoModal').classList.remove('hidden');
+    };
+
+    window.closeFooterInfo = () => {
+      document.getElementById('footerInfoModal').classList.add('hidden');
+    };
+
+    // -------------------------------------------------------------------------
+    // 15. INITIALIZE ON WINDOW LOAD
     // -------------------------------------------------------------------------
     window.addEventListener('DOMContentLoaded', async () => {
       const savedRoomId = sessionStorage.getItem('vw_active_room');
       const sessionName = sessionStorage.getItem('vw_player_name');
-      const savedName = localStorage.getItem('vw_player_name');
+      const profileName = loadSavedPlayerProfile();
+      const activeName = sessionName || profileName;
 
-      if (sessionName) {
-        setActivePlayerName(sessionName);
-      } else if (savedName) {
-        document.getElementById('playerNameInput').value = savedName;
+      if (activeName) {
+        if (!sessionName) sessionStorage.setItem('vw_player_name', activeName);
+        setActivePlayerName(activeName);
+      } else {
+        const legacyName = localStorage.getItem('vw_player_name');
+        if (legacyName) document.getElementById('playerNameInput').value = legacyName;
       }
 
       if (savedRoomId) {
         document.getElementById('welcomeScreen').classList.add('hidden');
+        document.getElementById('siteFooter')?.classList.add('hidden');
       }
 
       await initBackend();
@@ -3541,12 +4760,13 @@
       if (savedRoomId) {
         try {
           const room = await readRoom(savedRoomId);
-          if (room) {
+          if (room && room.status !== 'CLOSED') {
             if (!local.playerName) {
               const roomPlayer = (room.players || []).find(p => p.uid === currentUser.uid);
               const roomCaptain = (room.teams || []).find(t => t.captainUid === currentUser.uid);
-              const restoredName = roomPlayer?.name || roomCaptain?.captainName || savedName || '';
+              const restoredName = roomPlayer?.name || roomCaptain?.captainName || activeName || '';
               if (restoredName) {
+                savePlayerProfile(restoredName);
                 sessionStorage.setItem('vw_player_name', restoredName);
                 setActivePlayerName(restoredName);
               }
@@ -3554,12 +4774,19 @@
             subscribeToRoom(savedRoomId, room);
           } else {
             sessionStorage.removeItem('vw_active_room');
+            if (room && room.status === 'CLOSED') {
+              showRoomClosedNotice(room);
+            }
             showScreen('welcomeScreen');
           }
         } catch (_) {
           sessionStorage.removeItem('vw_active_room');
           showScreen('welcomeScreen');
         }
+      }
+
+      if (!savedRoomId && window.location.hash === '#credits') {
+        openCreditsPage();
       }
 
       // Pre-warm superhero dataset in background
