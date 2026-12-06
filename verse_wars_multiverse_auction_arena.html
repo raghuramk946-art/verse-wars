@@ -332,9 +332,9 @@
         <div class="text-center space-y-3 mb-7">
           <div class="inline-flex items-center gap-2.5 px-3 py-1 rounded-md vw-surface-inset font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
             <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-            <span>12 Universes</span>
+            <span>16 Universes</span>
             <span class="text-zinc-600">/</span>
-            <span>288 Fighters</span>
+            <span>384 Fighters</span>
             <span class="text-zinc-600">/</span>
             <span class="text-cyan-400">Live Auction</span>
           </div>
@@ -392,7 +392,7 @@
                 <div>
                   <h3 class="font-display text-2xl text-zinc-50 leading-none">CREATE ROOM</h3>
                   <p class="text-xs text-zinc-400 leading-relaxed mt-1.5">
-                    Generate a Room ID, choose any of the 12 universes, configure budgets &amp; rules, and run the auction.
+                    Generate a Room ID, choose any of the 16 universes, configure budgets &amp; rules, and run the auction.
                   </p>
                 </div>
               </div>
@@ -585,10 +585,10 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <label for="ruleBlindCount" class="block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-violet-300">
-                      Blind Bidding Lots <span class="text-zinc-500 font-normal">(1–3 Characters)</span>
+                      Blind Bidding Lots <span class="text-zinc-500 font-normal">(0–3 or All)</span>
                     </label>
                     <p class="text-[11px] text-zinc-400 mt-1 leading-relaxed">
-                      Replaces pool slots with mystery characters—name and abilities stay hidden until sold to a team. Unsold blind lots are excluded from auto-fill.
+                      Replaces pool slots (or all lots) with mystery characters—name and abilities stay hidden until sold to a team. Unsold blind lots are excluded from auto-fill.
                     </p>
                   </div>
                   <select id="ruleBlindCount" onchange="hostUpdateRules()"
@@ -597,6 +597,7 @@
                     <option value="1">1 Player</option>
                     <option value="2">2 Players</option>
                     <option value="3">3 Players</option>
+                    <option value="all">All Players</option>
                   </select>
                 </div>
               </div>
@@ -926,7 +927,7 @@
           </span>
           <h2 class="font-display text-4xl sm:text-5xl text-zinc-50 mt-2 leading-none">CREDITS &amp; ACKNOWLEDGEMENTS</h2>
           <p class="text-xs sm:text-sm text-zinc-400 mt-1">
-            Honoring the creators, studios, publishers, and rights holders behind all 12 featured universes.
+            Honoring the creators, studios, publishers, and rights holders behind all 16 featured universes.
           </p>
         </div>
         <button type="button" onclick="closeCreditsPage()"
@@ -1122,7 +1123,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- APPLICATION SCRIPT: 12 UNIVERSES, PORTRAIT ENGINE, SYNC & AUCTION LOOP -->
+  <!-- APPLICATION SCRIPT: 16 UNIVERSES, PORTRAIT ENGINE, SYNC & AUCTION LOOP -->
   <!-- ===================================================================== -->
   <script>
     window.__FIREBASE_CONFIG__ = {
@@ -1293,7 +1294,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 2. COMPLETE 12 UNIVERSES DATASET (24 CHARACTERS EACH = 288 CHARACTERS)
+    // 2. COMPLETE 16 UNIVERSES DATASET (24 CHARACTERS EACH = 384 CHARACTERS)
     // -------------------------------------------------------------------------
     function makeChar(id, name, role, str, spd, iq, ver, dur) {
       const ovr = Math.round((str + spd + iq + ver + dur) / 5);
@@ -1697,6 +1698,138 @@
           makeChar('opm_24', 'Suiryu', 'Void Fist Champion', 91, 92, 84, 81, 88),
         ],
       },
+      {
+        id: 'tokyorevengers',
+        name: 'Tokyo Revengers',
+        tagline: 'Toman Captains, Black Dragons & Tenjiku',
+        accent: '#f43f5e',
+        glow: 'rgba(244, 63, 94, 0.16)',
+        characters: [
+          makeChar('tr_1', 'Manjiro Sano', 'Invincible Mikey', 94, 97, 82, 88, 92),
+          makeChar('tr_2', 'Ken Ryuguji', 'Toman Vice-President', 93, 88, 86, 85, 95),
+          makeChar('tr_3', 'Takemichi Hanagaki', 'Crybaby Hero', 72, 74, 86, 82, 99),
+          makeChar('tr_4', 'Izana Kurokawa', 'Tenjiku King', 92, 95, 88, 86, 88),
+          makeChar('tr_5', 'Taiju Shiba', 'Black Dragon Boss', 97, 84, 80, 82, 96),
+          makeChar('tr_6', 'Keisuke Baji', '1st Division Captain', 89, 88, 82, 84, 91),
+          makeChar('tr_7', 'Chifuyu Matsuno', 'Loyal Vice-Captain', 80, 84, 91, 84, 86),
+          makeChar('tr_8', 'Takashi Mitsuya', '2nd Division Captain', 86, 86, 90, 87, 88),
+          makeChar('tr_9', 'Shuji Hanma', 'Grim Reaper', 90, 87, 83, 84, 95),
+          makeChar('tr_10', 'Tetta Kisaki', 'Mastermind Strategist', 66, 70, 99, 92, 72),
+          makeChar('tr_11', 'Kakucho', 'Tenjiku Heavenly King', 92, 90, 84, 85, 91),
+          makeChar('tr_12', 'Haruchiyo Sanzu', '5th Division Vice', 84, 87, 80, 86, 84),
+          makeChar('tr_13', 'Kazutora Hanemiya', 'Valhalla Tiger', 86, 86, 76, 82, 85),
+          makeChar('tr_14', 'Nahoya Kawata', 'Smiley Captain', 87, 86, 78, 80, 86),
+          makeChar('tr_15', 'Souya Kawata', 'Angry Blue Ogre', 91, 90, 77, 82, 88),
+          makeChar('tr_16', 'Hakkai Shiba', '2nd Division Vice', 84, 82, 78, 79, 85),
+          makeChar('tr_17', 'Seishu Inui', 'Black Dragon Loyalist', 83, 84, 82, 81, 86),
+          makeChar('tr_18', 'Hajime Kokonoi', 'Financial Genius', 78, 82, 95, 88, 80),
+          makeChar('tr_19', 'Ran Haitani', 'Roppongi Baton', 85, 85, 84, 84, 82),
+          makeChar('tr_20', 'Rindo Haitani', 'Joint Lock Grappler', 86, 84, 83, 84, 83),
+          makeChar('tr_21', 'Yasuhiro Muto', '5th Division Captain', 91, 81, 82, 80, 90),
+          makeChar('tr_22', 'Haruki Hayashida', 'Pah-chin Captain', 88, 78, 72, 76, 89),
+          makeChar('tr_23', 'Ryohei Hayashi', 'Peh-yan Powerhouse', 85, 80, 76, 77, 86),
+          makeChar('tr_24', 'Shinichiro Sano', 'First Black Dragon', 74, 76, 90, 88, 82),
+        ],
+      },
+      {
+        id: 'boruto',
+        name: 'Boruto',
+        tagline: 'New Era Shinobi, Karma & Otsutsuki',
+        accent: '#ec4899',
+        glow: 'rgba(236, 72, 153, 0.16)',
+        characters: [
+          makeChar('bor_1', 'Boruto Uzumaki', 'Karma Prodigy', 92, 95, 93, 97, 90),
+          makeChar('bor_2', 'Kawaki', 'Kara Vessel', 94, 94, 86, 95, 94),
+          makeChar('bor_3', 'Sarada Uchiha', 'Sharingan Captain', 85, 88, 92, 90, 84),
+          makeChar('bor_4', 'Mitsuki', 'Snake Sage Mode', 86, 93, 90, 94, 87),
+          makeChar('bor_5', 'Naruto Uzumaki', 'Seventh Hokage', 98, 97, 91, 96, 99),
+          makeChar('bor_6', 'Sasuke Uchiha', 'Shadow Hokage', 95, 97, 96, 98, 92),
+          makeChar('bor_7', 'Jigen', 'Otsutsuki Vessel', 98, 97, 94, 97, 95),
+          makeChar('bor_8', 'Momoshiki Otsutsuki', 'Karma Parasite', 95, 96, 92, 98, 93),
+          makeChar('bor_9', 'Code', 'White Karma', 93, 95, 86, 94, 91),
+          makeChar('bor_10', 'Daemon', 'Reflection Cyborg', 95, 98, 82, 99, 96),
+          makeChar('bor_11', 'Eida', 'Senrigan Clairvoyant', 68, 76, 96, 99, 78),
+          makeChar('bor_12', 'Kashin Koji', 'Perfect Sage', 90, 91, 95, 94, 89),
+          makeChar('bor_13', 'Delta', 'Kara Cybernetic', 89, 92, 82, 90, 88),
+          makeChar('bor_14', 'Boro', 'Virus Regenerator', 91, 82, 80, 91, 95),
+          makeChar('bor_15', 'Urashiki Otsutsuki', 'Rinnegan Hunter', 87, 92, 86, 94, 86),
+          makeChar('bor_16', 'Kinshiki Otsutsuki', 'Chakra Weapon Master', 95, 88, 76, 85, 92),
+          makeChar('bor_17', 'Shikadai Nara', 'Shadow Strategist', 74, 80, 96, 88, 78),
+          makeChar('bor_18', 'Inojin Yamanaka', 'Super Beast Scroll', 72, 81, 86, 87, 76),
+          makeChar('bor_19', 'Chocho Akimichi', 'Butterfly Mode', 86, 78, 78, 82, 84),
+          makeChar('bor_20', 'Shinki', 'Iron Sand Prodigy', 86, 83, 88, 91, 88),
+          makeChar('bor_21', 'Konohamaru Sarutobi', 'Team 7 Sensei', 84, 86, 87, 89, 84),
+          makeChar('bor_22', 'Himawari Uzumaki', 'Byakugan Awakened', 80, 84, 84, 86, 82),
+          makeChar('bor_23', 'Sumire Kakei', 'Nue Summoner', 76, 82, 90, 88, 79),
+          makeChar('bor_24', 'Shikamaru Nara', 'Hokage Advisor', 75, 80, 99, 92, 79),
+        ],
+      },
+      {
+        id: 'bluelock',
+        name: 'Blue Lock',
+        tagline: 'Egoist Strikers & U-20 World Stage',
+        accent: '#2563eb',
+        glow: 'rgba(37, 99, 235, 0.16)',
+        characters: [
+          makeChar('blck_1', 'Yoichi Isagi', 'Metavision Striker', 80, 86, 99, 95, 86),
+          makeChar('blck_2', 'Rin Itoshi', 'Puppeteer Striker', 90, 91, 96, 96, 88),
+          makeChar('blck_3', 'Sae Itoshi', 'New Gen XI', 86, 92, 98, 97, 88),
+          makeChar('blck_4', 'Michael Kaiser', 'Kaiser Impact', 93, 93, 94, 94, 89),
+          makeChar('blck_5', 'Seishiro Nagi', 'Trapping Genius', 85, 86, 84, 97, 82),
+          makeChar('blck_6', 'Meguru Bachira', 'Monster Dribbler', 80, 92, 88, 95, 84),
+          makeChar('blck_7', 'Shoei Baro', 'King of Villains', 96, 88, 82, 88, 94),
+          makeChar('blck_8', 'Ryusei Shido', 'Penalty Box Demon', 94, 93, 83, 94, 91),
+          makeChar('blck_9', 'Hyoma Chigiri', 'Red Panther', 80, 99, 84, 86, 82),
+          makeChar('blck_10', 'Rensuke Kunigami', 'Wild Card Left', 95, 87, 80, 84, 94),
+          makeChar('blck_11', 'Reo Mikage', 'Chameleon Midfielder', 84, 86, 93, 97, 86),
+          makeChar('blck_12', 'Oliver Aiku', 'U-20 Iron Captain', 93, 87, 94, 90, 95),
+          makeChar('blck_13', 'Julian Loki', 'Godspeed Prodigy', 88, 100, 90, 93, 88),
+          makeChar('blck_14', 'Tabito Karasu', 'Crow Assassin', 85, 86, 94, 91, 88),
+          makeChar('blck_15', 'Eita Otoya', 'Shadow Ninja', 80, 94, 86, 85, 82),
+          makeChar('blck_16', 'Kenyu Yukimiya', '1v1 Emperor', 85, 92, 84, 88, 84),
+          makeChar('blck_17', 'Gin Gagamaru', 'Beast Goalkeeper', 89, 90, 84, 92, 92),
+          makeChar('blck_18', 'Ikki Niko', 'Watchtower Defender', 76, 82, 95, 88, 82),
+          makeChar('blck_19', 'Jyubei Aryu', 'Glam Aerial Ace', 88, 84, 80, 86, 88),
+          makeChar('blck_20', 'Aoshi Tokimitsu', 'Infinite Stamina', 92, 87, 74, 80, 97),
+          makeChar('blck_21', 'Zantetsu Tsurugi', 'Acceleration Left', 83, 95, 70, 79, 83),
+          makeChar('blck_22', 'Yo Hiori', 'Precision Passer', 76, 84, 95, 92, 80),
+          makeChar('blck_23', 'Ranze Kurona', 'Planet Hotline', 76, 93, 88, 87, 82),
+          makeChar('blck_24', 'Shuto Sendo', 'U-20 Ace Striker', 83, 85, 82, 83, 84),
+        ],
+      },
+      {
+        id: 'mha',
+        name: 'My Hero Academia',
+        tagline: 'Pro Heroes, Class 1-A & League of Villains',
+        accent: '#22c55e',
+        glow: 'rgba(34, 197, 94, 0.16)',
+        characters: [
+          makeChar('mha_1', 'Izuku Midoriya', 'One For All', 96, 97, 94, 98, 93),
+          makeChar('mha_2', 'Katsuki Bakugo', 'Dynamight Explosion', 92, 96, 91, 94, 90),
+          makeChar('mha_3', 'Shoto Todoroki', 'Half-Cold Half-Hot', 89, 88, 89, 96, 89),
+          makeChar('mha_4', 'All Might', 'Symbol of Peace', 100, 98, 86, 88, 97),
+          makeChar('mha_5', 'Tomura Shigaraki', 'Decay Awakening', 96, 95, 88, 97, 98),
+          makeChar('mha_6', 'All For One', 'Demon Lord', 96, 91, 97, 100, 95),
+          makeChar('mha_7', 'Endeavor', 'Flame Hero #1', 94, 90, 89, 92, 93),
+          makeChar('mha_8', 'Hawks', 'Fierce Wings', 80, 97, 93, 94, 82),
+          makeChar('mha_9', 'Dabi', 'Blueflame Villain', 92, 86, 84, 88, 78),
+          makeChar('mha_10', 'Mirio Togata', 'Lemillion Permeation', 88, 92, 91, 94, 91),
+          makeChar('mha_11', 'Shota Aizawa', 'Eraser Head', 81, 88, 94, 95, 85),
+          makeChar('mha_12', 'Rumi Usagiyama', 'Rabbit Hero Mirko', 93, 95, 82, 84, 94),
+          makeChar('mha_13', 'Lady Nagant', 'Air Walk Sniper', 84, 88, 91, 92, 82),
+          makeChar('mha_14', 'Overhaul', 'Shie Hassaikai Boss', 88, 85, 92, 95, 88),
+          makeChar('mha_15', 'Himiko Toga', 'Transform Villain', 76, 88, 84, 91, 80),
+          makeChar('mha_16', 'Twice', 'Sad Man’s Parade', 80, 82, 80, 96, 82),
+          makeChar('mha_17', 'Stain', 'Hero Killer', 84, 91, 87, 86, 86),
+          makeChar('mha_18', 'Tamaki Amajiki', 'Suneater Manifest', 87, 84, 86, 94, 86),
+          makeChar('mha_19', 'Nejire Hado', 'Wave Motion', 86, 87, 82, 89, 85),
+          makeChar('mha_20', 'Ochaco Uraraka', 'Uravity Zero-G', 76, 82, 85, 88, 81),
+          makeChar('mha_21', 'Tenya Ida', 'Turbo Ingenium', 82, 95, 84, 80, 83),
+          makeChar('mha_22', 'Eijiro Kirishima', 'Red Riot Unbreakable', 88, 78, 77, 78, 97),
+          makeChar('mha_23', 'Fumikage Tokoyami', 'Dark Shadow', 89, 86, 85, 90, 86),
+          makeChar('mha_24', 'Hitoshi Shinso', 'Brainwashing', 72, 78, 90, 91, 77),
+        ],
+      },
     ];
 
     // -------------------------------------------------------------------------
@@ -1772,6 +1905,10 @@
       demonslayer: [{ id: 101922, pages: 2 }, { id: 112151, pages: 1 }, { id: 142329, pages: 1 }, { id: 145139, pages: 1 }],
       dragonball: [{ id: 813, pages: 2 }, { id: 21175, pages: 2 }, { id: 101302, pages: 2 }],
       onepunchman: [{ id: 21087, pages: 2 }, { id: 97668, pages: 2 }],
+      tokyorevengers: [{ id: 120120, pages: 2 }, { id: 142853, pages: 1 }, { id: 163329, pages: 2 }],
+      boruto: [{ id: 97938, pages: 6 }],
+      bluelock: [{ id: 137822, pages: 2 }, { id: 163146, pages: 2 }],
+      mha: [{ id: 21459, pages: 2 }, { id: 104276, pages: 2 }, { id: 139630, pages: 3 }],
     };
 
     // Explicit AniList alias lookup for full names / titles
@@ -1845,6 +1982,44 @@
       'Lord Boros': ['borossama', 'lordboros'],
       'Carnage Kabuto': ['asurakabuto', 'carnagekabuto'],
       'Deep Sea King': ['shinkaiou', 'deepseaking'],
+      // Tokyo Revengers
+      'Manjiro Sano': ['manjirousano', 'mikey', 'manjirosano'],
+      'Ken Ryuguji': ['kenryuuguji', 'draken', 'kenryuguji'],
+      'Shuji Hanma': ['shuujihanma', 'shujihanma'],
+      'Seishu Inui': ['seishuuinui', 'inupi', 'seishuinui'],
+      'Rindo Haitani': ['rindouhaitani', 'rindohaitani'],
+      'Yasuhiro Muto': ['yasuhiromutou', 'mucho', 'yasuhiromuto'],
+      'Ryohei Hayashi': ['ryouheihayashi', 'peyan', 'ryoheihayashi'],
+      'Shinichiro Sano': ['shinichirousano', 'shinichirosano'],
+      // Boruto
+      'Momoshiki Otsutsuki': ['momoshikiootsutsuki', 'momoshikiotsutsuki'],
+      'Kashin Koji': ['kojikashin', 'kashinkoji'],
+      'Urashiki Otsutsuki': ['urashikiootsutsuki', 'urashikiotsutsuki'],
+      'Kinshiki Otsutsuki': ['kinshikiootsutsuki', 'kinshikiotsutsuki'],
+      'Chocho Akimichi': ['chouchouakimichi', 'chochoakimichi'],
+      // Blue Lock
+      'Seishiro Nagi': ['seishirounagi', 'seishironagi'],
+      'Shoei Baro': ['shoueibarou', 'shoeibaro'],
+      'Ryusei Shido': ['ryuuseishidou', 'ryuseishido'],
+      'Hyoma Chigiri': ['hyoumachigiri', 'hyomachigiri'],
+      'Jyubei Aryu': ['juubeiaryuu', 'jyuubeiaryuu', 'jyubeiaryu'],
+      'Yo Hiori': ['youhiori', 'yohiori'],
+      'Shuto Sendo': ['shuutosendou', 'shutosendo'],
+      // My Hero Academia
+      'Katsuki Bakugo': ['katsukibakugou', 'katsukibakugo'],
+      'Shoto Todoroki': ['shoutotodoroki', 'shototodoroki'],
+      'All Might': ['toshinoriyagi', 'allmight'],
+      'Endeavor': ['enjitodoroki', 'endeavor'],
+      'Hawks': ['keigotakami', 'hawks'],
+      'Shota Aizawa': ['shoutaaizawa', 'shotaaizawa'],
+      'Lady Nagant': ['kainatsutsumi', 'ladynagant'],
+      'Overhaul': ['kaichisaki', 'overhaul'],
+      'Twice': ['jinbubaigawara', 'twice'],
+      'Stain': ['chizomeakaguro', 'stain'],
+      'Nejire Hado': ['nejirehadou', 'nejirehado'],
+      'Tenya Ida': ['tenyaiida', 'tenyaida'],
+      'Eijiro Kirishima': ['eijiroukirishima', 'eijirokirishima'],
+      'Hitoshi Shinso': ['hitoshishinsou', 'hitoshishinso'],
     };
 
     async function fetchAniListUniversePortraits(universe) {
@@ -3083,9 +3258,12 @@
       const squadSize = Math.min(maxSquadSize, Math.max(3, rawSquad));
       const requiredSlots = teamCount * squadSize;
       const maxBlind = Math.min(3, Math.max(0, verseMax - requiredSlots));
-      const rawBlind = Number(rawRules.blindCount) || 0;
-      const blindCount = Math.min(maxBlind, Math.max(0, rawBlind));
-      const minPool = Math.min(verseMax, requiredSlots + blindCount);
+      const isAllBlind = String(rawRules.blindCount ?? '').toLowerCase() === 'all';
+      const rawBlind = isAllBlind ? 'all' : (Number(rawRules.blindCount) || 0);
+      const blindCount = isAllBlind ? 'all' : Math.min(maxBlind, Math.max(0, rawBlind));
+      const minPool = isAllBlind
+        ? Math.min(verseMax, requiredSlots)
+        : Math.min(verseMax, requiredSlots + blindCount);
 
       let poolSize = Number(rawRules.poolSize);
       if (!Number.isFinite(poolSize) || (prevRules && teamCount !== prevRules.teamCount)) {
@@ -3109,7 +3287,7 @@
           maxBlind,
           minPool,
           squadClamped: rawSquad > maxSquadSize,
-          blindClamped: rawBlind > maxBlind,
+          blindClamped: !isAllBlind && rawBlind > maxBlind,
         },
       };
     }
@@ -3164,6 +3342,11 @@
       });
 
       Array.from(blindSel.options).forEach(opt => {
+        if (opt.value === 'all') {
+          opt.disabled = false;
+          opt.textContent = `All Players (${normalized.poolSize})`;
+          return;
+        }
         const val = parseInt(opt.value, 10);
         const invalid = val > maxBlind;
         opt.disabled = invalid;
@@ -3188,13 +3371,17 @@
       document.getElementById('poolDefaultHint').textContent = `(Min ${minPool} • Max ${verseMax})`;
       const summaryEl = document.getElementById('poolMathSummary');
       if (summaryEl) {
-        const capNote = maxSquadSize < 6 || maxBlind < 3
+        const isAllBlind = normalized.blindCount === 'all';
+        const capNote = maxSquadSize < 6 || (!isAllBlind && maxBlind < 3)
           ? ` • Capped for ${verseMax}-char verse`
           : '';
+        const blindSummary = isAllBlind
+          ? `• <strong class="text-violet-300">All (${normalized.poolSize})</strong> blind lots`
+          : (normalized.blindCount ? `+ <strong class="text-violet-300">${normalized.blindCount}</strong> blind reserve` : '');
         summaryEl.innerHTML = `
           <span>
             <strong class="text-white">${normalized.teamCount}×${normalized.squadSize} = ${requiredSlots}</strong> squad slots
-            ${normalized.blindCount ? `+ <strong class="text-violet-300">${normalized.blindCount}</strong> blind reserve` : ''}
+            ${blindSummary}
             = <strong class="text-cyan-300">${minPool}</strong> min pool${capNote}
           </span>
           <span class="font-mono text-cyan-300">${normalized.poolSize} / ${verseMax} Verse Chars</span>
@@ -3329,7 +3516,8 @@
       const budgetHalf = parseInt(document.getElementById('ruleBudget').value, 10) || 40;
       const bidStepHalf = parseInt(document.getElementById('ruleBidStep').value, 10) || 1;
       const timerSeconds = parseInt(document.getElementById('ruleTimer').value, 10) || 10;
-      const rawBlind = parseInt(document.getElementById('ruleBlindCount').value, 10) || 0;
+      const blindRawVal = document.getElementById('ruleBlindCount').value;
+      const rawBlind = blindRawVal === 'all' ? 'all' : (parseInt(blindRawVal, 10) || 0);
 
       const { normalized: nextRules, constraints } = normalizePoolRules(
         {
@@ -3481,7 +3669,10 @@
       const rules = normalizePoolRules(room.rules).normalized;
       const universe = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
       const shuffled = cryptoShuffle(universe.characters).slice(0, rules.poolSize);
-      const blindCount = Math.min(3, Math.max(0, Number(rules.blindCount) || 0), shuffled.length);
+      const isAllBlind = rules.blindCount === 'all';
+      const blindCount = isAllBlind
+        ? shuffled.length
+        : Math.min(3, Math.max(0, Number(rules.blindCount) || 0), shuffled.length);
       const blindIndices = new Set(cryptoShuffle(shuffled.map((_, i) => i)).slice(0, blindCount));
       const pool = shuffled.map((char, idx) => ({
         serial: idx + 1,
@@ -3526,7 +3717,7 @@
         },
         logs: [
           { text: firstLotLog, type: 'info', time: nowTime() },
-          { text: `🚀 Auction started in ${universe.name} (${rules.poolSize} characters${blindCount ? `, ${blindCount} blind` : ''} in auto-queue)!`, type: 'info', time: nowTime() },
+          { text: `🚀 Auction started in ${universe.name} (${rules.poolSize} characters${isAllBlind ? ', all blind' : (blindCount ? `, ${blindCount} blind` : '')} in auto-queue)!`, type: 'info', time: nowTime() },
           ...(room.logs || []),
         ].slice(0, 40),
       });
@@ -4377,6 +4568,7 @@
             }
           }
         } catch (err) {
+          if (!local.roomId || local.exitInFlight || local.roomData?.status === 'CLOSED') return;
           console.error('[VW] AI bid scheduler error:', err);
         }
       }, delay);
@@ -4946,6 +5138,42 @@
         rightsHolder: 'ONE & Yusuke Murata / Shueisha / Hero Association HQ',
         note: 'Created by ONE and illustrated by Yusuke Murata; anime produced by Madhouse and J.C.Staff.',
       },
+      {
+        universeId: 'tokyorevengers',
+        title: 'Tokyo Revengers',
+        category: 'Anime & Manga',
+        creators: 'Ken Wakui',
+        studioPublisher: 'Liden Films / Kodansha (Weekly Shōnen Magazine)',
+        rightsHolder: 'Ken Wakui / Kodansha / Tokyo Revengers Production Committee',
+        note: 'Manga serialized by Kodansha; anime adaptation produced by Liden Films.',
+      },
+      {
+        universeId: 'boruto',
+        title: 'Boruto: Naruto Next Generations',
+        category: 'Anime & Manga',
+        creators: 'Ukyō Kodachi, Mikio Ikemoto & Masashi Kishimoto',
+        studioPublisher: 'Studio Pierrot / Shueisha (V Jump)',
+        rightsHolder: 'Masashi Kishimoto / Mikio Ikemoto / Shueisha / TV Tokyo / Pierrot',
+        note: 'Sequel manga published by Shueisha; anime series produced by Studio Pierrot.',
+      },
+      {
+        universeId: 'bluelock',
+        title: 'Blue Lock',
+        category: 'Anime & Manga',
+        creators: 'Muneyuki Kaneshiro & Yusuke Nomura',
+        studioPublisher: 'Eight Bit (8bit) / Kodansha (Weekly Shōnen Magazine)',
+        rightsHolder: 'Muneyuki Kaneshiro, Yusuke Nomura / Kodansha / BLUE LOCK Project',
+        note: 'Written by Muneyuki Kaneshiro and illustrated by Yusuke Nomura; anime produced by Eight Bit.',
+      },
+      {
+        universeId: 'mha',
+        title: 'My Hero Academia (Boku no Hero Academia)',
+        category: 'Anime & Manga',
+        creators: 'Kōhei Horikoshi',
+        studioPublisher: 'Bones / Shueisha (Weekly Shōnen Jump)',
+        rightsHolder: 'Kōhei Horikoshi / Shueisha / My Hero Academia Project',
+        note: 'Manga serialized by Shueisha; anime adaptation produced by Studio Bones.',
+      },
     ];
 
     const CREDIT_CATEGORIES = ['All', 'Anime & Manga', 'Marvel & DC', 'Indie & Series'];
@@ -5068,14 +5296,14 @@
         title: 'ABOUT VERSE WARS',
         body: `
           <p><strong>VERSE WARS</strong> is a real-time multiplayer squad auction arena built by independent developer <strong>RAGHU RAM</strong>.</p>
-          <p>Pick any of 12 iconic universes, compete against friends or AI captains under a shared budget, and draft the ultimate squad before the countdown hits zero.</p>
+          <p>Pick any of 16 iconic universes, compete against friends or AI captains under a shared budget, and draft the ultimate squad before the countdown hits zero.</p>
         `,
       },
       howToPlay: {
         title: 'HOW TO PLAY',
         body: `
           <p><strong>1. Set Captain Name:</strong> Enter your name once—your profile and match history are saved locally for 24 hours.</p>
-          <p><strong>2. Create or Join a Room:</strong> Choose a universe, team count, squad size, pool size, budget, timer, and optional Blind Bidding lots (1–3).</p>
+          <p><strong>2. Create or Join a Room:</strong> Choose a universe, team count, squad size, pool size, budget, timer, and optional Blind Bidding lots (0–3 or All).</p>
           <p><strong>3. Live Bidding &amp; Pass:</strong> Bid sequentially on each lot or click <em>Pass</em>. Lots auto-resolve immediately when all contenders pass.</p>
           <p><strong>4. Battle Verdict:</strong> Squads are ranked by composite power (OVR + tactical synergy) with MVP &amp; Best Value Steal awards.</p>
         `,
