@@ -682,7 +682,7 @@
     <!-- ===================================================================== -->
     <!-- SCREEN 3: LIVE SEQUENTIAL AUCTION ARENA                               -->
     <!-- ===================================================================== -->
-    <section id="auctionScreen" class="hidden space-y-4 animate-pop-in">
+    <section id="auctionScreen" class="hidden space-y-4 pb-24 animate-pop-in">
       <!-- Host Paused Global Banner -->
       <div id="pausedGlobalBanner" class="hidden p-4 rounded-xl bg-amber-400/10 border border-amber-400/50 text-center">
         <p class="font-display text-2xl sm:text-3xl text-amber-300 tracking-wider inline-flex items-center justify-center gap-2">
@@ -726,8 +726,8 @@
 
       <!-- Main 12-Column Auction Grid (ARENA & SQUADS Views) -->
       <div id="auctionMainGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <!-- Left 7 Columns: Active Character Lot Card & Bidding Console -->
-        <div id="auctionArenaCol" class="lg:col-span-7 space-y-4">
+        <!-- Active Character Lot Card & Bidding Console (ARENA View) -->
+        <div id="auctionArenaCol" class="lg:col-span-12 space-y-4">
           <!-- Between-Lot Result Transition Banner -->
           <div id="lotResultBanner" class="hidden vw-surface-elevated rounded-xl p-6 border border-cyan-400/40 text-center space-y-3.5 animate-pop-in relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent"></div>
@@ -841,8 +841,8 @@
           </div>
         </div>
 
-        <!-- Right 5 Columns (or Full-Width in Squads Tab): Live Team Budgets & Drafted Squads -->
-        <div id="auctionSquadsCol" class="hidden lg:block lg:col-span-5 space-y-3">
+        <!-- Live Team Budgets & Drafted Squads (SQUADS View) -->
+        <div id="auctionSquadsCol" class="hidden lg:col-span-12 space-y-3">
           <div class="flex items-center justify-between gap-2 px-1 pb-1 border-b border-white/[0.07]">
             <div class="flex items-center gap-2.5">
               <h3 class="font-display text-2xl text-zinc-50 leading-none">LIVE SQUADS &amp; BUDGETS</h3>
@@ -919,40 +919,45 @@
         </form>
       </div>
 
-      <!-- Bottom 4-Option Live Auction Dock (1st Squads, 2nd ARENA, 3rd Logs, 4th Chat) -->
-      <nav id="auctionBottomNav" aria-label="Live Auction Navigation"
-        class="sticky bottom-2 sm:bottom-3 z-30 bg-[#0B0D12]/[0.96] backdrop-blur-md border border-white/[0.12] rounded-2xl p-1.5 shadow-2xl">
-        <div class="grid grid-cols-4 gap-1.5">
-          <!-- 1st: Squads -->
-          <button type="button" id="auctionTabBtnSquads" data-auction-tab="squads" onclick="setAuctionTab('squads')"
-            class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span class="font-mono text-[11px] uppercase tracking-wider">Squads</span>
-          </button>
-
-          <!-- 2nd: ARENA -->
-          <button type="button" id="auctionTabBtnArena" data-auction-tab="arena" onclick="setAuctionTab('arena')"
-            class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <span class="font-mono text-[11px] uppercase tracking-wider">ARENA</span>
-          </button>
-
-          <!-- 3rd: Logs -->
-          <button type="button" id="auctionTabBtnLogs" data-auction-tab="logs" onclick="setAuctionTab('logs')"
-            class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
-            <span class="font-mono text-[11px] uppercase tracking-wider">Logs</span>
-          </button>
-
-          <!-- 4th: Chat -->
-          <button type="button" id="auctionTabBtnChat" data-auction-tab="chat" onclick="setAuctionTab('chat')"
-            class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            <span class="font-mono text-[11px] uppercase tracking-wider">Chat</span>
-          </button>
-        </div>
-      </nav>
     </section>
+
+    <!-- Fixed Bottom 4-Option Live Auction Dock (Outside transformed section so position:fixed stays locked to viewport) -->
+    <div id="auctionBottomNavWrap" class="hidden fixed bottom-2 sm:bottom-3 inset-x-0 z-30 px-4 pointer-events-none">
+      <div class="max-w-7xl mx-auto">
+        <nav id="auctionBottomNav" aria-label="Live Auction Navigation"
+          class="pointer-events-auto bg-[#0B0D12]/[0.96] backdrop-blur-md border border-white/[0.12] rounded-2xl p-1.5 shadow-2xl">
+          <div class="grid grid-cols-4 gap-1.5">
+            <!-- 1st: Squads -->
+            <button type="button" id="auctionTabBtnSquads" data-auction-tab="squads" onclick="setAuctionTab('squads')"
+              class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span class="font-mono text-[11px] uppercase tracking-wider">Squads</span>
+            </button>
+
+            <!-- 2nd: ARENA -->
+            <button type="button" id="auctionTabBtnArena" data-auction-tab="arena" onclick="setAuctionTab('arena')"
+              class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span class="font-mono text-[11px] uppercase tracking-wider">ARENA</span>
+            </button>
+
+            <!-- 3rd: Logs -->
+            <button type="button" id="auctionTabBtnLogs" data-auction-tab="logs" onclick="setAuctionTab('logs')"
+              class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+              <span class="font-mono text-[11px] uppercase tracking-wider">Logs</span>
+            </button>
+
+            <!-- 4th: Chat -->
+            <button type="button" id="auctionTabBtnChat" data-auction-tab="chat" onclick="setAuctionTab('chat')"
+              class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span class="font-mono text-[11px] uppercase tracking-wider">Chat</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </div>
 
     <!-- ===================================================================== -->
     <!-- SCREEN 4: POST-DRAFT BATTLE VERDICT & ANALYTICS                       -->
@@ -2541,6 +2546,10 @@
       const footer = document.getElementById('siteFooter');
       if (footer) {
         footer.classList.toggle('hidden', screenId !== 'welcomeScreen');
+      }
+      const bottomNavWrap = document.getElementById('auctionBottomNavWrap');
+      if (bottomNavWrap) {
+        bottomNavWrap.classList.toggle('hidden', screenId !== 'auctionScreen');
       }
     }
 
@@ -4137,16 +4146,13 @@
       if (chatPanel) chatPanel.classList.toggle('hidden', tab !== 'chat');
 
       if (arenaCol) {
-        arenaCol.classList.toggle('hidden', tab !== 'arena');
+        arenaCol.className = tab === 'arena' ? 'lg:col-span-12 space-y-4' : 'hidden';
       }
 
       if (squadsCol && teamsContainer) {
         if (tab === 'squads') {
           squadsCol.className = 'lg:col-span-12 space-y-3';
           teamsContainer.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3';
-        } else if (tab === 'arena') {
-          squadsCol.className = 'hidden lg:block lg:col-span-5 space-y-3';
-          teamsContainer.className = 'space-y-3';
         } else {
           squadsCol.className = 'hidden';
         }
@@ -4173,6 +4179,7 @@
         chatLogs.forEach(c => local.seenChatIds.add(getChatEntryKey(c)));
       }
       updateAuctionTabLayout(local.roomData);
+      window.scrollTo({ top: 0, behavior: 'auto' });
       if (local.roomData) {
         if (tab === 'logs') renderAuctionLogsPanel(local.roomData);
         if (tab === 'chat') {
