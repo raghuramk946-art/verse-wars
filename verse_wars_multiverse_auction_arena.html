@@ -620,7 +620,7 @@
         </div>
 
         <!-- Right Column (5 cols): Team Captains & Launch (Shown after Room is created) -->
-        <div id="lobbyCaptainsCol" class="lg:col-span-5 space-y-5">
+        <div id="lobbyCaptainsCol" class="lg:col-span-5 space-y-5 scroll-mt-24">
           <div class="vw-surface rounded-xl p-5 space-y-4">
             <div class="flex items-center justify-between border-b border-white/[0.06] pb-3">
               <h3 class="font-display text-2xl text-zinc-50 leading-none">3. TEAM CAPTAINS</h3>
@@ -720,14 +720,14 @@
       </div>
 
       <!-- Pool Queue Progress Strip -->
-      <div class="vw-surface rounded-xl px-3 py-2.5">
+      <div id="auctionPoolStripWrap" class="vw-surface rounded-xl px-3 py-2.5">
         <div id="poolQueueStrip" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
       </div>
 
-      <!-- Main 12-Column Auction Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Main 12-Column Auction Grid (ARENA & SQUADS Views) -->
+      <div id="auctionMainGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Left 7 Columns: Active Character Lot Card & Bidding Console -->
-        <div class="lg:col-span-7 space-y-4">
+        <div id="auctionArenaCol" class="lg:col-span-7 space-y-4">
           <!-- Between-Lot Result Transition Banner -->
           <div id="lotResultBanner" class="hidden vw-surface-elevated rounded-xl p-6 border border-cyan-400/40 text-center space-y-3.5 animate-pop-in relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent"></div>
@@ -841,15 +841,117 @@
           </div>
         </div>
 
-        <!-- Right 5 Columns: Live Team Budgets & Drafted Squads -->
-        <div class="lg:col-span-5 space-y-3">
-          <div class="flex items-center justify-between px-1 pb-1 border-b border-white/[0.07]">
-            <h3 class="font-display text-2xl text-zinc-50 leading-none">LIVE SQUADS &amp; BUDGETS</h3>
+        <!-- Right 5 Columns (or Full-Width in Squads Tab): Live Team Budgets & Drafted Squads -->
+        <div id="auctionSquadsCol" class="hidden lg:block lg:col-span-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 px-1 pb-1 border-b border-white/[0.07]">
+            <div class="flex items-center gap-2.5">
+              <h3 class="font-display text-2xl text-zinc-50 leading-none">LIVE SQUADS &amp; BUDGETS</h3>
+              <span id="squadsDraftedSummary" class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-cyan-400/10 text-cyan-300 border border-cyan-400/30">0/0 Drafted</span>
+            </div>
             <span id="squadTargetBadge" class="font-mono text-xs text-zinc-400">Target: 4 / Team</span>
           </div>
           <div id="arenaTeamsContainer" class="space-y-3"></div>
         </div>
       </div>
+
+      <!-- 3rd Tab View: Auction Logs (Members Sold or Unsold) -->
+      <div id="auctionLogsPanel" class="hidden vw-surface-elevated rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
+          <div>
+            <h3 class="font-display text-2xl sm:text-3xl text-zinc-50 leading-none">AUCTION LOGS</h3>
+            <p class="text-xs text-zinc-400 mt-1">Members sold or unsold across the current pool.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="auctionLogsSummary" class="font-mono text-[11px] text-zinc-300 px-2.5 py-1 rounded-lg vw-surface-inset">
+              0 Sold • 0 Unsold
+            </span>
+            <div class="inline-flex items-center gap-1 p-1 rounded-lg vw-surface-inset">
+              <button type="button" data-log-filter="all" onclick="setAuctionLogsFilter('all')"
+                class="vw-log-filter-btn px-2.5 py-1 rounded-md font-mono text-[11px] font-bold transition-colors">
+                All
+              </button>
+              <button type="button" data-log-filter="sold" onclick="setAuctionLogsFilter('sold')"
+                class="vw-log-filter-btn px-2.5 py-1 rounded-md font-mono text-[11px] font-bold transition-colors">
+                Sold
+              </button>
+              <button type="button" data-log-filter="unsold" onclick="setAuctionLogsFilter('unsold')"
+                class="vw-log-filter-btn px-2.5 py-1 rounded-md font-mono text-[11px] font-bold transition-colors">
+                Unsold
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="auctionLogsList" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- 4th Tab View: Live Room Chat -->
+      <div id="auctionChatPanel" class="hidden vw-surface-elevated rounded-xl p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+          <div>
+            <h3 class="font-display text-2xl sm:text-3xl text-zinc-50 leading-none">PLAYER CHAT</h3>
+            <p class="text-xs text-zinc-400 mt-1">Real-time room chat between connected players.</p>
+          </div>
+          <span id="auctionChatOnlinePill" class="px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold bg-emerald-400/10 text-emerald-300 border border-emerald-400/30">
+            0 Players
+          </span>
+        </div>
+
+        <div id="auctionChatMessages" class="h-[340px] sm:h-[390px] overflow-y-auto space-y-2.5 p-3 sm:p-4 rounded-xl vw-surface-inset"></div>
+
+        <!-- Quick Call Chips -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 shrink-0 mr-1">Quick:</span>
+          <button type="button" onclick="sendQuickChat('GG!')" class="shrink-0 px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-zinc-300">GG!</button>
+          <button type="button" onclick="sendQuickChat('Nice steal!')" class="shrink-0 px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-zinc-300">Nice steal!</button>
+          <button type="button" onclick="sendQuickChat('Bid war!')" class="shrink-0 px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-zinc-300">Bid war!</button>
+          <button type="button" onclick="sendQuickChat('Too pricey!')" class="shrink-0 px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-zinc-300">Too pricey!</button>
+        </div>
+
+        <form onsubmit="handleSendChat(event)" class="flex items-center gap-2">
+          <input id="auctionChatInput" type="text" maxlength="180" autocomplete="off"
+            placeholder="Type a message to players in this room..."
+            class="vw-input flex-1 px-3.5 py-2.5 rounded-xl text-sm" />
+          <button id="auctionChatSendBtn" type="submit"
+            class="vw-btn vw-btn-primary px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <span>Send</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Bottom 4-Option Live Auction Dock (1st Squads, 2nd ARENA, 3rd Logs, 4th Chat) -->
+      <nav id="auctionBottomNav" aria-label="Live Auction Navigation"
+        class="sticky bottom-2 sm:bottom-3 z-30 bg-[#0B0D12]/[0.96] backdrop-blur-md border border-white/[0.12] rounded-2xl p-1.5 shadow-2xl">
+        <div class="grid grid-cols-4 gap-1.5">
+          <!-- 1st: Squads -->
+          <button type="button" id="auctionTabBtnSquads" data-auction-tab="squads" onclick="setAuctionTab('squads')"
+            class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="font-mono text-[11px] uppercase tracking-wider">Squads</span>
+          </button>
+
+          <!-- 2nd: ARENA -->
+          <button type="button" id="auctionTabBtnArena" data-auction-tab="arena" onclick="setAuctionTab('arena')"
+            class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span class="font-mono text-[11px] uppercase tracking-wider">ARENA</span>
+          </button>
+
+          <!-- 3rd: Logs -->
+          <button type="button" id="auctionTabBtnLogs" data-auction-tab="logs" onclick="setAuctionTab('logs')"
+            class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+            <span class="font-mono text-[11px] uppercase tracking-wider">Logs</span>
+          </button>
+
+          <!-- 4th: Chat -->
+          <button type="button" id="auctionTabBtnChat" data-auction-tab="chat" onclick="setAuctionTab('chat')"
+            class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="font-mono text-[11px] uppercase tracking-wider">Chat</span>
+          </button>
+        </div>
+      </nav>
     </section>
 
     <!-- ===================================================================== -->
@@ -1435,36 +1537,36 @@
         ],
       },
       {
-        id: 'theboys',
-        name: 'The Boys',
-        tagline: 'Vought Supes & Vigilante Crew',
-        accent: '#eab308',
-        glow: 'rgba(234, 179, 8, 0.16)',
+        id: 'sololeveling',
+        name: 'Solo Leveling',
+        tagline: 'Shadow Monarch & S-Rank Hunters',
+        accent: '#8b5cf6',
+        glow: 'rgba(139, 92, 246, 0.18)',
         characters: [
-          makeChar('tb_1', 'Homelander', 'Apex Vought Supe', 99, 97, 78, 90, 98),
-          makeChar('tb_2', 'Billy Butcher', 'Ruthless Tactician', 85, 80, 92, 86, 86),
-          makeChar('tb_3', 'Soldier Boy', 'Original Patriot', 96, 86, 82, 88, 97),
-          makeChar('tb_4', 'Queen Maeve', 'Warrior Icon', 92, 87, 84, 82, 92),
-          makeChar('tb_5', 'Starlight', 'Photokinetic Hero', 82, 84, 85, 87, 83),
-          makeChar('tb_6', 'A-Train', 'Speedster', 80, 99, 76, 80, 82),
-          makeChar('tb_7', 'Black Noir', 'Silent Assassin', 87, 88, 86, 84, 90),
-          makeChar('tb_8', 'Stormfront', 'Plasma Overlord', 91, 90, 85, 90, 91),
-          makeChar('tb_9', 'Victoria Neuman', 'Head Popper', 72, 78, 94, 95, 80),
-          makeChar('tb_10', 'Hughie Campbell', 'Temp-V Teleporter', 76, 88, 86, 84, 75),
-          makeChar('tb_11', 'Kimiko Miyashiro', 'Regenerating Berserker', 88, 89, 78, 80, 94),
-          makeChar('tb_12', 'Frenchie', 'Chemist & Tech', 72, 78, 91, 88, 74),
-          makeChar('tb_13', 'Mother’s Milk', 'Field Strategist', 79, 77, 89, 82, 80),
-          makeChar('tb_14', 'The Deep', 'Aquatic Lord', 81, 82, 68, 78, 83),
-          makeChar('tb_15', 'Ryan Butcher', 'Next-Gen Kryptonian', 95, 93, 74, 88, 94),
-          makeChar('tb_16', 'Stan Edgar', 'Corporate Mastermind', 62, 68, 99, 86, 70),
-          makeChar('tb_17', 'Translucent', 'Carbon Skin', 78, 79, 77, 83, 92),
-          makeChar('tb_18', 'Lamplighter', 'Pyrokinetic', 75, 78, 78, 84, 76),
-          makeChar('tb_19', 'Cindy', 'Telekinetic Escapee', 84, 80, 76, 92, 88),
-          makeChar('tb_20', 'Crimson Countess', 'Explosive Energy', 76, 78, 76, 84, 77),
-          makeChar('tb_21', 'Gunpowder', 'Ricochet Marksman', 74, 80, 82, 79, 76),
-          makeChar('tb_22', 'Supersonic', 'Sonic Clap', 81, 83, 79, 81, 81),
-          makeChar('tb_23', 'Tek Knight', 'Deduction Suit', 80, 81, 93, 86, 82),
-          makeChar('tb_24', 'Marie Moreau', 'Blood Bender', 82, 82, 83, 93, 84),
+          makeChar('sl_1', 'Sung Jin-Woo', 'Shadow Monarch', 96, 97, 94, 100, 96),
+          makeChar('sl_2', 'Cha Hae-In', 'S-Rank Sword Saint', 86, 93, 86, 84, 85),
+          makeChar('sl_3', 'Igris', 'Blood-Red Commander', 92, 95, 88, 91, 93),
+          makeChar('sl_4', 'Beru', 'Shadow Marshal & Ant King', 94, 96, 85, 93, 94),
+          makeChar('sl_5', 'Baran', 'Monarch of White Flames', 95, 92, 87, 94, 93),
+          makeChar('sl_6', 'Sung Il-Hwan', 'Ruler’s Vessel', 93, 94, 90, 92, 92),
+          makeChar('sl_7', 'Liu Zhigang', '7-Star National Hunter', 94, 91, 86, 88, 93),
+          makeChar('sl_8', 'Go Gun-Hee', 'Fragment of Brilliant Light', 92, 86, 95, 90, 91),
+          makeChar('sl_9', 'Tusk', 'High Orc Shadow Mage', 84, 83, 89, 96, 87),
+          makeChar('sl_10', 'Statue of God', 'Cartenon Temple Sentinel', 96, 80, 84, 92, 97),
+          makeChar('sl_11', 'Goto Ryuji', 'Draw Sword Guildmaster', 87, 91, 85, 83, 86),
+          makeChar('sl_12', 'Baek Yoon-Ho', 'White Tiger Beast', 89, 88, 84, 84, 90),
+          makeChar('sl_13', 'Choi Jong-In', 'Ultimate Soldier Mage', 76, 82, 92, 94, 80),
+          makeChar('sl_14', 'Woo Jin-Chul', 'Chief Inspector A-Rank', 84, 85, 90, 81, 86),
+          makeChar('sl_15', 'Iron', 'Heavy Shadow Tank', 91, 78, 76, 82, 95),
+          makeChar('sl_16', 'Tank', 'Shadow Alpha Ice Bear', 90, 82, 72, 80, 93),
+          makeChar('sl_17', 'Kaisel', 'Shadow Wyvern Mount', 84, 95, 76, 84, 86),
+          makeChar('sl_18', 'Baruka', 'Ice Elf Warlord', 86, 92, 84, 86, 85),
+          makeChar('sl_19', 'Min Byung-Gu', 'S-Rank Shadow Healer', 74, 80, 91, 95, 84),
+          makeChar('sl_20', 'Hwang Dongsoo', 'Scavenger S-Rank', 90, 85, 79, 82, 89),
+          makeChar('sl_21', 'Kang Taeshik', 'Stealth Assassin', 78, 90, 86, 84, 77),
+          makeChar('sl_22', 'Esil Radiru', 'Demon Noble Spearman', 80, 85, 84, 83, 81),
+          makeChar('sl_23', 'Yoo Jin-Ho', 'Ahjin Vice-Guildmaster', 74, 75, 89, 80, 82),
+          makeChar('sl_24', 'Lee Joohee', 'B-Rank Support Healer', 66, 74, 86, 88, 78),
         ],
       },
       {
@@ -1867,38 +1969,11 @@
       return superheroDatasetPromise;
     }
 
-    // Verified Wikipedia slugs for The Boys & fallback disambiguation
-    const WIKI_SLUGS = {
-      'Homelander': 'Homelander',
-      'Billy Butcher': 'Billy_Butcher',
-      'Soldier Boy': 'Soldier_Boy',
-      'Queen Maeve': 'Queen_Maeve',
-      'Starlight': 'Starlight_(The_Boys)',
-      'A-Train': 'A-Train_(character)',
-      'Black Noir': 'Black_Noir',
-      'Stormfront': 'Stormfront_(character)',
-      'Victoria Neuman': 'Victoria_Neuman',
-      'Hughie Campbell': 'Hughie_Campbell',
-      'Kimiko Miyashiro': 'Kimiko_Miyashiro',
-      'Frenchie': 'Frenchie_(The_Boys)',
-      'Mother’s Milk': "Mother's_Milk",
-      'The Deep': 'The_Deep_(character)',
-      'Ryan Butcher': 'Ryan_Butcher',
-      'Stan Edgar': 'Stan_Edgar',
-      'Translucent': 'Translucent_(The_Boys)',
-      'Lamplighter': 'Lamplighter_(The_Boys)',
-      'Cindy': 'Cindy_(The_Boys)',
-      'Crimson Countess': 'Crimson_Countess',
-      'Gunpowder': 'Gunpowder_(character)',
-      'Supersonic': 'Supersonic_(The_Boys)',
-      'Tek Knight': 'Tek_Knight',
-      'Marie Moreau': 'Marie_Moreau',
-    };
-
     // AniList Media IDs & page budgets per anime universe (batched into 1 GraphQL call per verse)
     const ANILIST_MEDIA_IDS = {
       naruto: [{ id: 1735, pages: 3 }],
       bleach: [{ id: 269, pages: 4 }, { id: 116674, pages: 2 }],
+      sololeveling: [{ id: 151807, pages: 2 }, { id: 176496, pages: 2 }],
       onepiece: [{ id: 21, pages: 4 }],
       blackclover: [{ id: 97940, pages: 3 }],
       jjk: [{ id: 113415, pages: 2 }, { id: 145064, pages: 2 }, { id: 172463, pages: 1 }],
@@ -2020,6 +2095,21 @@
       'Tenya Ida': ['tenyaiida', 'tenyaida'],
       'Eijiro Kirishima': ['eijiroukirishima', 'eijirokirishima'],
       'Hitoshi Shinso': ['hitoshishinsou', 'hitoshishinso'],
+      // Solo Leveling
+      'Sung Jin-Woo': ['jinuseong', 'sungjinwoo'],
+      'Cha Hae-In': ['haeincha', 'chahaein'],
+      'Sung Il-Hwan': ['ilhwanseong', 'sungilhwan'],
+      'Liu Zhigang': ['zhigangliu', 'liuzhigang'],
+      'Go Gun-Hee': ['geonhuigo', 'gogunhee'],
+      'Statue of God': ['sinsang', 'statueofgod'],
+      'Baek Yoon-Ho': ['yunhobaek', 'baekyoonho'],
+      'Choi Jong-In': ['jonginchoi', 'choijongin'],
+      'Woo Jin-Chul': ['jincheolu', 'woojinchul'],
+      'Min Byung-Gu': ['byeonggumin', 'minbyunggu'],
+      'Hwang Dongsoo': ['dongsuhwang', 'dongsoohwang', 'hwangdongsoo'],
+      'Kang Taeshik': ['taeshikkang', 'kangtaeshik'],
+      'Yoo Jin-Ho': ['jinhoyu', 'yoojinho'],
+      'Lee Joohee': ['juhuilee', 'leejoohee'],
     };
 
     async function fetchAniListUniversePortraits(universe) {
@@ -2169,36 +2259,6 @@
       }
     }
 
-    async function fetchTheBoysPortraits(universe) {
-      for (const ch of universe.characters) {
-        const slug = WIKI_SLUGS[ch.name] || encodeURIComponent(ch.name.replace(/\s+/g, '_'));
-        let imgUrl = null;
-        try {
-          const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.type !== 'disambiguation' && data?.thumbnail?.source) {
-              imgUrl = data.thumbnail.source;
-            }
-          }
-        } catch (_) {}
-
-        if (!imgUrl) {
-          try {
-            const title = encodeURIComponent(ch.name);
-            const fandomRes = await fetch(`https://the-boys.fandom.com/api.php?action=query&titles=${title}&prop=pageimages&format=json&pithumbsize=300&origin=*`);
-            if (fandomRes.ok) {
-              const fData = await fandomRes.json();
-              const pages = fData?.query?.pages || {};
-              const firstPage = Object.values(pages)[0];
-              if (firstPage?.thumbnail?.source) imgUrl = firstPage.thumbnail.source;
-            }
-          } catch (_) {}
-        }
-        portraitCache[ch.id] = imgUrl;
-      }
-    }
-
     async function preloadUniversePortraits(universeId) {
       const universe = UNIVERSES.find(u => u.id === universeId);
       if (!universe) return;
@@ -2223,8 +2283,6 @@
       universePreloadPromises[universeId] = (async () => {
         if (ANILIST_MEDIA_IDS[universeId]) {
           await fetchAniListUniversePortraits(universe);
-        } else if (universeId === 'theboys') {
-          await fetchTheBoysPortraits(universe);
         } else {
           await fetchComicUniversePortraits(universe);
         }
@@ -2358,6 +2416,15 @@
       activeScreen: 'welcomeScreen',
       returnScreen: 'welcomeScreen',
       creditsCategory: 'All',
+      auctionTab: 'arena',
+      auctionLogsFilter: 'all',
+      activeMatchId: null,
+      chatInFlight: false,
+      unreadChatCount: 0,
+      seenChatIds: new Set(),
+      chatBaselineRoomId: null,
+      lastRenderedChatSig: '',
+      pendingJoinScrollRoomId: null,
     };
 
     function triggerTapFeedback() {
@@ -2429,6 +2496,21 @@
 
     function nowTime() {
       return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function mergeRoomLogs(existingLogs, incomingEntries = []) {
+      const combined = [...(incomingEntries || []), ...(existingLogs || [])];
+      const activity = [];
+      const chat = [];
+      for (const entry of combined) {
+        if (!entry) continue;
+        if (entry.type === 'chat') {
+          if (chat.length < 60) chat.push(entry);
+        } else if (activity.length < 40) {
+          activity.push(entry);
+        }
+      }
+      return [...activity, ...chat];
     }
 
     function showToast(message, type = 'info') {
@@ -2654,7 +2736,7 @@
         const safeMyRank = Number(match.myRank) || 0;
         const statusBadge = safeMyRank
           ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${won ? 'bg-amber-400/15 text-amber-300 border border-amber-400/35' : 'bg-white/[0.05] text-zinc-300 border border-white/[0.08]'}">${won ? vwIcon('trophy', 'w-3 h-3') + ' #1 Won' : `#${safeMyRank} • ${escapeHtml(match.myTeamName)}`}</span>`
-          : `<span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase bg-white/[0.05] text-zinc-300 border border-white/[0.08]">Winner: ${escapeHtml(match.winnerTeamName)}</span>`;
+          : `<span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase bg-white/[0.05] text-zinc-300 border border-white/[0.08]">Winner: ${escapeHtml(match.winnerCaptainName || match.winnerTeamName)}</span>`;
 
         const teamsHtml = (match.teams || []).map(t => {
           const isMine = match.myTeamName && t.name === match.myTeamName;
@@ -2921,8 +3003,9 @@
         }
         await patchRoom(code, {
           players,
-          logs: [{ text: `🎟️ ${local.playerName} joined the lobby`, type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+          logs: mergeRoomLogs(room.logs, [{ text: `🎟️ ${local.playerName} joined the lobby`, type: 'info', time: nowTime() }]),
         });
+        local.pendingJoinScrollRoomId = code;
         subscribeToRoom(code);
       } catch (err) {
         console.error('Join room error:', err);
@@ -2979,6 +3062,15 @@
       local.failoverCooldownUntil = 0;
       local.permissionErrorNotified = false;
       local.exitInFlight = false;
+      local.auctionTab = 'arena';
+      local.auctionLogsFilter = 'all';
+      local.activeMatchId = null;
+      local.chatInFlight = false;
+      local.unreadChatCount = 0;
+      local.seenChatIds = new Set();
+      local.chatBaselineRoomId = null;
+      local.lastRenderedChatSig = '';
+      local.pendingJoinScrollRoomId = null;
       closeRoomExitModal();
       closeSkipToEndModal();
       clearRoomBackGuard();
@@ -3053,10 +3145,9 @@
             closedExpiresAt: closedAt + ROOM_CODE_TTL_MS,
             closedByUid: currentUser.uid,
             closedReason: 'host_closed',
-            logs: [
+            logs: mergeRoomLogs(room.logs, [
               { text: `🛑 Host (${local.playerName || room.hostName}) closed the room.`, type: 'info', time: nowTime() },
-              ...(room.logs || []),
-            ].slice(0, 40),
+            ]),
           },
           meta: { closed: true },
         };
@@ -3096,10 +3187,9 @@
           patch: {
             players: updatedPlayers,
             teams: updatedTeams,
-            logs: [
+            logs: mergeRoomLogs(room.logs, [
               { text: `👋 ${leaverName} left the room.`, type: 'info', time: nowTime() },
-              ...(room.logs || []),
-            ].slice(0, 40),
+            ]),
           },
           meta: { left: true },
         };
@@ -3492,6 +3582,16 @@
       document.getElementById('fillRemainingAIBtn').classList.toggle('hidden', !host || openSlotsCount === 0);
       document.getElementById('guestWaitingBanner').classList.toggle('hidden', host || aiHosted);
       document.getElementById('aiHostStatusBanner').classList.toggle('hidden', !aiHosted);
+
+      if (local.pendingJoinScrollRoomId && local.pendingJoinScrollRoomId === room.roomId && local.activeScreen === 'lobbyScreen') {
+        local.pendingJoinScrollRoomId = null;
+        requestAnimationFrame(() => {
+          const captainsEl = document.getElementById('lobbyCaptainsCol');
+          if (captainsEl && !captainsEl.classList.contains('hidden')) {
+            captainsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      }
     }
 
     window.hostSelectUniverse = async (universeId) => {
@@ -3629,10 +3729,9 @@
       try {
         await patchRoom(local.roomId, {
           teams,
-          logs: [
+          logs: mergeRoomLogs(local.roomData.logs, [
             { text: `🤖 ${local.playerName} filled ${filled} remaining slot${filled > 1 ? 's' : ''} with AI Bots.`, type: 'info', time: nowTime() },
-            ...(local.roomData.logs || []),
-          ].slice(0, 40),
+          ]),
         });
         showToast(`Filled ${filled} remaining slot${filled > 1 ? 's' : ''} with AI Bots!`, 'success');
       } finally {
@@ -3715,11 +3814,10 @@
           pausedRemainingMs: 0,
           lastResult: null,
         },
-        logs: [
+        logs: mergeRoomLogs(room.logs, [
           { text: firstLotLog, type: 'info', time: nowTime() },
           { text: `🚀 Auction started in ${universe.name} (${rules.poolSize} characters${isAllBlind ? ', all blind' : (blindCount ? `, ${blindCount} blind` : '')} in auto-queue)!`, type: 'info', time: nowTime() },
-          ...(room.logs || []),
-        ].slice(0, 40),
+        ]),
       });
     }
 
@@ -3747,6 +3845,13 @@
       const auction = room.auction;
       const universe = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
       const host = isHost();
+      const matchKey = room.matchId || `${room.roomId}_${room.createdAt || 0}`;
+      if (local.activeMatchId !== matchKey) {
+        local.activeMatchId = matchKey;
+        local.auctionTab = 'arena';
+        local.auctionLogsFilter = 'all';
+        local.lastRenderedChatSig = '';
+      }
 
       document.getElementById('arenaUniverseBadge').textContent = `${universe.name} VERSE`;
       document.getElementById('arenaLotProgressText').textContent = `Lot ${auction.activeSerial || 1} / ${room.pool.length}`;
@@ -3906,7 +4011,13 @@
         }
       }
 
-      // Render Live Squads & Budgets Sidebar
+      // Render Live Squads & Budgets Sidebar / Squads Tab
+      const totalDrafted = room.teams.reduce((sum, t) => sum + (t.roster ? t.roster.length : 0), 0);
+      const totalTarget = room.teams.length * rules.squadSize;
+      const draftedLabel = `${totalDrafted}/${totalTarget}`;
+      const draftedSummaryEl = document.getElementById('squadsDraftedSummary');
+      if (draftedSummaryEl) draftedSummaryEl.textContent = `${draftedLabel} Drafted`;
+
       const teamsContainer = document.getElementById('arenaTeamsContainer');
       teamsContainer.innerHTML = room.teams.map((t, idx) => {
         const color = TEAM_COLORS[idx % TEAM_COLORS.length];
@@ -3955,14 +4066,21 @@
         `;
       }).join('');
 
-      // Render Activity Feed
+      // Render Activity Feed (exclude chat entries so bidding feed stays clean)
       const feed = document.getElementById('auctionActivityFeed');
-      feed.innerHTML = (room.logs || []).slice(0, 15).map(l => `
+      const activityLogs = (room.logs || []).filter(l => l && l.type !== 'chat').slice(0, 15);
+      feed.innerHTML = activityLogs.map(l => `
         <div class="flex items-center justify-between gap-2 text-zinc-300 py-1 border-b border-white/[0.05]">
           <span>${escapeHtml(l.text)}</span>
           <span class="font-mono text-[10px] text-zinc-500 shrink-0">${escapeHtml(l.time || '')}</span>
         </div>
       `).join('');
+
+      // Sync Chat Unread Counter, Logs Panel, Chat Panel, and Bottom Nav Layout
+      syncAuctionChatNotifications(room);
+      updateAuctionTabLayout(room);
+      renderAuctionLogsPanel(room);
+      renderAuctionChatPanel(room);
 
       // Sync phase timing anchors & start countdown/failover loops
       syncPhaseTimingAnchors(room);
@@ -3974,6 +4092,320 @@
         clearScheduledAIBid();
       }
     }
+
+    function getChatEntryKey(entry) {
+      return entry.id || `${entry.ts || ''}|${entry.uid || ''}|${entry.time || ''}|${entry.text || ''}`;
+    }
+
+    function syncAuctionChatNotifications(room) {
+      const chatLogs = (room.logs || []).filter(l => l && l.type === 'chat');
+      if (local.chatBaselineRoomId !== room.roomId) {
+        local.chatBaselineRoomId = room.roomId;
+        local.seenChatIds = new Set(chatLogs.map(getChatEntryKey));
+        local.unreadChatCount = 0;
+        return;
+      }
+
+      const isViewingChat = local.activeScreen === 'auctionScreen' && local.auctionTab === 'chat';
+      for (const entry of chatLogs) {
+        const key = getChatEntryKey(entry);
+        if (!local.seenChatIds.has(key)) {
+          local.seenChatIds.add(key);
+          if (!isViewingChat && entry.uid !== currentUser?.uid) {
+            local.unreadChatCount += 1;
+          }
+        }
+      }
+      if (isViewingChat) {
+        local.unreadChatCount = 0;
+      }
+    }
+
+    function updateAuctionTabLayout(room) {
+      const tab = local.auctionTab || 'arena';
+      const stripWrap = document.getElementById('auctionPoolStripWrap');
+      const mainGrid = document.getElementById('auctionMainGrid');
+      const arenaCol = document.getElementById('auctionArenaCol');
+      const squadsCol = document.getElementById('auctionSquadsCol');
+      const teamsContainer = document.getElementById('arenaTeamsContainer');
+      const logsPanel = document.getElementById('auctionLogsPanel');
+      const chatPanel = document.getElementById('auctionChatPanel');
+
+      if (stripWrap) stripWrap.classList.toggle('hidden', tab !== 'arena');
+      if (mainGrid) mainGrid.classList.toggle('hidden', tab !== 'arena' && tab !== 'squads');
+      if (logsPanel) logsPanel.classList.toggle('hidden', tab !== 'logs');
+      if (chatPanel) chatPanel.classList.toggle('hidden', tab !== 'chat');
+
+      if (arenaCol) {
+        arenaCol.classList.toggle('hidden', tab !== 'arena');
+      }
+
+      if (squadsCol && teamsContainer) {
+        if (tab === 'squads') {
+          squadsCol.className = 'lg:col-span-12 space-y-3';
+          teamsContainer.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3';
+        } else if (tab === 'arena') {
+          squadsCol.className = 'hidden lg:block lg:col-span-5 space-y-3';
+          teamsContainer.className = 'space-y-3';
+        } else {
+          squadsCol.className = 'hidden';
+        }
+      }
+
+      // Highlight active button in 4-option bottom bar
+      document.querySelectorAll('.vw-auction-tab-btn').forEach(btn => {
+        const isActive = btn.dataset.auctionTab === tab;
+        btn.className = `vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all ${
+          isActive
+            ? 'bg-cyan-400/15 text-cyan-200 border-cyan-400/45 shadow-[0_0_16px_rgba(34,211,238,0.12)]'
+            : 'bg-transparent text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
+        }`;
+      });
+    }
+
+    window.setAuctionTab = (tab) => {
+      if (!['squads', 'arena', 'logs', 'chat'].includes(tab)) return;
+      triggerTapFeedback();
+      local.auctionTab = tab;
+      if (tab === 'chat') {
+        local.unreadChatCount = 0;
+        const chatLogs = (local.roomData?.logs || []).filter(l => l && l.type === 'chat');
+        chatLogs.forEach(c => local.seenChatIds.add(getChatEntryKey(c)));
+      }
+      updateAuctionTabLayout(local.roomData);
+      if (local.roomData) {
+        if (tab === 'logs') renderAuctionLogsPanel(local.roomData);
+        if (tab === 'chat') {
+          renderAuctionChatPanel(local.roomData, true);
+          const input = document.getElementById('auctionChatInput');
+          if (input) input.focus();
+        }
+      }
+    };
+
+    window.setAuctionLogsFilter = (filter) => {
+      if (!['all', 'sold', 'unsold'].includes(filter)) return;
+      triggerTapFeedback();
+      local.auctionLogsFilter = filter;
+      if (local.roomData) {
+        renderAuctionLogsPanel(local.roomData);
+      }
+    };
+
+    function renderAuctionLogsPanel(room) {
+      if (!room) return;
+      const pool = room.pool || [];
+      const soldItems = pool.filter(p => p.status === 'SOLD');
+      const unsoldItems = pool.filter(p => p.status === 'UNSOLD');
+      const resolvedCount = soldItems.length + unsoldItems.length;
+      const pendingCount = Math.max(0, pool.length - resolvedCount);
+
+      const summaryEl = document.getElementById('auctionLogsSummary');
+      if (summaryEl) {
+        summaryEl.textContent = `${soldItems.length} Sold • ${unsoldItems.length} Unsold • ${pendingCount} Pending`;
+      }
+
+      const filter = local.auctionLogsFilter || 'all';
+      document.querySelectorAll('.vw-log-filter-btn').forEach(btn => {
+        const active = btn.dataset.logFilter === filter;
+        btn.className = `vw-log-filter-btn px-2.5 py-1 rounded-md font-mono text-[11px] font-bold transition-colors ${
+          active
+            ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/40'
+            : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+        }`;
+      });
+
+      const filtered = pool
+        .filter(item => {
+          if (filter === 'sold') return item.status === 'SOLD';
+          if (filter === 'unsold') return item.status === 'UNSOLD';
+          return item.status === 'SOLD' || item.status === 'UNSOLD';
+        })
+        .sort((a, b) => (b.serial || 0) - (a.serial || 0));
+
+      const listEl = document.getElementById('auctionLogsList');
+      if (!listEl) return;
+
+      if (!filtered.length) {
+        const emptyMsg = resolvedCount === 0
+          ? 'No members sold or unsold yet. Resolved lots will appear here live.'
+          : `No ${filter} members recorded yet.`;
+        listEl.innerHTML = `
+          <div class="py-10 px-4 text-center rounded-xl vw-surface-inset border border-dashed border-white/[0.08] text-xs text-zinc-400">
+            ${escapeHtml(emptyMsg)}
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const isSold = item.status === 'SOLD';
+        const hiddenBlindUnsold = Boolean(item.isBlind && !isSold);
+        const buyerTeam = isSold ? (room.teams || []).find(t => t.id === item.soldToTeamId) : null;
+        const buyerColor = buyerTeam ? TEAM_COLORS[buyerTeam.id % TEAM_COLORS.length] : null;
+        const avatarHtml = hiddenBlindUnsold
+          ? renderMysteryAvatarHTML('w-11 h-11 rounded-lg', 'text-lg')
+          : renderCharacterAvatarHTML(item.char, 'w-11 h-11', 'text-xs');
+        const charName = hiddenBlindUnsold ? 'MYSTERY CHARACTER' : (item.char?.name || 'Unknown');
+        const subline = hiddenBlindUnsold
+          ? 'Blind Lot • Identity hidden'
+          : `${item.char?.role || 'Fighter'} • ${Number(item.char?.ovr) || 0} OVR`;
+
+        return `
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3 rounded-xl vw-surface-inset border ${isSold ? 'border-emerald-400/20' : 'border-white/[0.07]'}">
+            <div class="flex items-center gap-3 min-w-0">
+              ${avatarHtml}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-white/[0.06] text-zinc-300 border border-white/[0.08]">LOT #${item.serial}</span>
+                  ${item.isBlind ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-violet-500/15 text-violet-300 border border-violet-400/35">Blind</span>' : ''}
+                  <span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase ${isSold ? 'bg-emerald-400/15 text-emerald-300 border border-emerald-400/35' : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'}">
+                    ${isSold ? 'SOLD' : 'UNSOLD'}
+                  </span>
+                </div>
+                <p class="text-sm font-bold text-zinc-100 truncate mt-1">${escapeHtml(charName)}</p>
+                <p class="text-[11px] text-zinc-400 truncate">${escapeHtml(subline)}</p>
+              </div>
+            </div>
+
+            <div class="text-left sm:text-right shrink-0 ml-auto">
+              ${isSold && buyerTeam ? `
+                <div class="flex sm:justify-end items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded font-mono text-[10px] font-extrabold ${buyerColor?.badge || 'bg-cyan-400 text-zinc-950'}">${escapeHtml(buyerTeam.name)}</span>
+                  <span class="text-xs font-semibold text-zinc-200">${escapeHtml(buyerTeam.captainName)}</span>
+                </div>
+                <p class="font-mono text-sm font-extrabold text-emerald-400 mt-1">${formatRupees(item.soldPriceHalf)}</p>
+              ` : `
+                <p class="font-mono text-xs font-bold text-zinc-400">${isSold ? 'Sold' : 'Unsold'}</p>
+                <p class="text-[11px] text-zinc-500 mt-0.5">${isSold ? formatRupees(item.soldPriceHalf) : 'No bids placed'}</p>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAuctionChatPanel(room, forceScroll = false) {
+      if (!room) return;
+      const onlinePill = document.getElementById('auctionChatOnlinePill');
+      if (onlinePill) {
+        const playerCount = (room.players || []).length;
+        onlinePill.textContent = `${playerCount} Player${playerCount === 1 ? '' : 's'}`;
+      }
+
+      const chatList = document.getElementById('auctionChatMessages');
+      if (!chatList) return;
+
+      const chatEntries = (room.logs || [])
+        .filter(l => l && l.type === 'chat')
+        .slice()
+        .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+      const sig = `${room.roomId}|${chatEntries.map(getChatEntryKey).join(',')}`;
+      if (sig === local.lastRenderedChatSig && !forceScroll) {
+        return;
+      }
+
+      if (sig !== local.lastRenderedChatSig) {
+        local.lastRenderedChatSig = sig;
+        if (!chatEntries.length) {
+          chatList.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center px-4 text-xs text-zinc-500 space-y-1">
+              <p class="font-semibold text-zinc-300">Room chat is ready</p>
+              <p>Send a message or tap a quick reaction below to talk with other players.</p>
+            </div>
+          `;
+        } else {
+          chatList.innerHTML = chatEntries.map(msg => {
+            const isMine = Boolean(currentUser && msg.uid && msg.uid === currentUser.uid);
+            const hasTeam = typeof msg.teamIdx === 'number' && msg.teamName;
+            const color = hasTeam ? TEAM_COLORS[msg.teamIdx % TEAM_COLORS.length] : null;
+            return `
+              <div class="flex ${isMine ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[85%] sm:max-w-[75%] rounded-xl px-3.5 py-2.5 border ${isMine ? 'bg-cyan-400/[0.12] border-cyan-400/35 text-zinc-100' : 'bg-[#141820] border-white/[0.08] text-zinc-100'} space-y-1">
+                  <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
+                    ${hasTeam ? `<span class="px-1.5 py-0.5 rounded font-mono font-extrabold ${color.badge}">${escapeHtml(msg.teamName)}</span>` : '<span class="px-1.5 py-0.5 rounded font-mono font-bold bg-white/[0.07] text-zinc-300">Spectator</span>'}
+                    <span class="font-bold ${isMine ? 'text-cyan-300' : 'text-zinc-200'}">${escapeHtml(msg.senderName || 'Player')}</span>
+                    ${isMine ? '<span class="font-mono uppercase text-[9px] text-cyan-400">(YOU)</span>' : ''}
+                    <span class="font-mono text-zinc-500 ml-auto">${escapeHtml(msg.time || '')}</span>
+                  </div>
+                  <p class="text-xs sm:text-sm text-zinc-100 break-words leading-snug">${escapeHtml(msg.text || '')}</p>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      if (local.auctionTab === 'chat' || forceScroll) {
+        chatList.scrollTop = chatList.scrollHeight;
+      }
+    }
+
+    async function sendAuctionChatMessage(rawText) {
+      if (local.chatInFlight || !local.roomId || !local.roomData || !currentUser) return false;
+      const cleanText = String(rawText || '').trim().slice(0, 180);
+      if (!cleanText) return false;
+
+      local.chatInFlight = true;
+      triggerTapFeedback();
+      setBtnBusy('auctionChatSendBtn', true, 'Sending...');
+      try {
+        const res = await mutateRoom(local.roomId, (room) => {
+          if (room.status === 'CLOSED') return { reason: 'room_closed' };
+          const myTeam = (room.teams || []).find(t => t.captainUid === currentUser.uid);
+          const chatEntry = {
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            type: 'chat',
+            uid: currentUser.uid,
+            senderName: local.playerName || myTeam?.captainName || 'Player',
+            teamName: myTeam ? myTeam.name : null,
+            teamIdx: myTeam ? myTeam.id : null,
+            text: cleanText,
+            time: nowTime(),
+            ts: Date.now(),
+          };
+          local.seenChatIds.add(getChatEntryKey(chatEntry));
+          return {
+            patch: {
+              logs: mergeRoomLogs(room.logs, [chatEntry]),
+            },
+            meta: { sent: true },
+          };
+        });
+
+        if (res.applied) {
+          playTone(580, 0.06, 'sine', 0.06);
+          return true;
+        }
+        return false;
+      } catch (err) {
+        console.error('[VW] Chat send error:', err);
+        showToast('Could not send message. Try again.', 'error');
+        return false;
+      } finally {
+        local.chatInFlight = false;
+        setBtnBusy('auctionChatSendBtn', false);
+      }
+    }
+
+    window.handleSendChat = async (event) => {
+      if (event) event.preventDefault();
+      const input = document.getElementById('auctionChatInput');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      const sent = await sendAuctionChatMessage(text);
+      if (!sent && !input.value) {
+        input.value = text;
+      }
+      input.focus();
+    };
+
+    window.sendQuickChat = async (text) => {
+      await sendAuctionChatMessage(text);
+    };
 
     // -------------------------------------------------------------------------
     // 11. COUNTDOWN TIMER LOOP & RESOLUTION ENGINE
@@ -4191,14 +4623,69 @@
       );
     }
 
+    function getMinRequiredBidHalf(room) {
+      const auction = room?.auction || {};
+      const stepHalf = room?.rules?.bidStepHalf || 1;
+      const hasBid = (auction.currentBidHalf || 0) > 0 && auction.highestBidderId !== null;
+      return hasBid ? auction.currentBidHalf + stepHalf : stepHalf;
+    }
+
+    function applyAutoPasses(room) {
+      if (!room || room.status !== 'AUCTION' || !room.auction || room.auction.phase !== 'BIDDING') {
+        return { room, autoPassLogs: [] };
+      }
+      const squadSize = room.rules?.squadSize || 4;
+      const minRequiredHalf = getMinRequiredBidHalf(room);
+      const hasBid = (room.auction.currentBidHalf || 0) > 0 && room.auction.highestBidderId !== null;
+      const passed = new Set(room.auction.passedTeamIds || []);
+      const autoPassedTeams = [];
+
+      for (const t of (room.teams || [])) {
+        if (hasBid && t.id === room.auction.highestBidderId) continue;
+        if (passed.has(t.id)) continue;
+        const isFull = (t.roster?.length || 0) >= squadSize;
+        const cannotAfford = (t.budgetHalf || 0) < minRequiredHalf;
+        if (isFull || cannotAfford) {
+          passed.add(t.id);
+          autoPassedTeams.push({
+            team: t,
+            reason: isFull ? 'squad full' : 'insufficient budget',
+          });
+        }
+      }
+
+      if (!autoPassedTeams.length) {
+        return { room, autoPassLogs: [] };
+      }
+
+      const autoPassLogs = [{
+        text: `⏭️ Auto-passed (${autoPassedTeams.map(x => `${x.team.name}: ${x.reason}`).join(', ')})`,
+        type: 'info',
+        time: nowTime(),
+      }];
+
+      return {
+        room: {
+          ...room,
+          auction: {
+            ...room.auction,
+            passedTeamIds: Array.from(passed),
+          },
+        },
+        autoPassLogs,
+      };
+    }
+
     function shouldAutoResolveFromPasses(room) {
       if (!room || room.status !== 'AUCTION' || room.auction.phase !== 'BIDDING' || room.auction.isPaused) {
         return false;
       }
       const passedSet = new Set(room.auction.passedTeamIds || []);
+      const minRequiredHalf = getMinRequiredBidHalf(room);
       const hasBid = room.auction.currentBidHalf > 0 && room.auction.highestBidderId !== null;
       const remainingContenders = (room.teams || []).filter(t => {
         if (t.roster.length >= room.rules.squadSize) return false;
+        if ((t.budgetHalf || 0) < minRequiredHalf) return false;
         if (hasBid && t.id === room.auction.highestBidderId) return false;
         return !passedSet.has(t.id);
       });
@@ -4288,7 +4775,7 @@
               priceHalf,
             },
           },
-          logs: [{ text: logMsg, type: 'info', time: nowTime() }, ...prependLogs, ...(room.logs || [])].slice(0, 40),
+          logs: mergeRoomLogs(room.logs, [{ text: logMsg, type: 'info', time: nowTime() }, ...prependLogs]),
         },
         meta: { sold, resolved: true, timerSeconds: room.rules.timerSeconds },
       };
@@ -4345,14 +4832,17 @@
             },
           };
 
-          if (shouldAutoResolveFromPasses(updatedRoom)) {
-            return buildLotResolutionResult(updatedRoom, expectedSerial, [bidLog]);
+          const autoPassRes = applyAutoPasses(updatedRoom);
+          const bidEvents = [...autoPassRes.autoPassLogs, bidLog];
+
+          if (shouldAutoResolveFromPasses(autoPassRes.room)) {
+            return buildLotResolutionResult(autoPassRes.room, expectedSerial, bidEvents);
           }
 
           return {
             patch: {
-              auction: updatedRoom.auction,
-              logs: [bidLog, ...(room.logs || [])].slice(0, 40),
+              auction: autoPassRes.room.auction,
+              logs: mergeRoomLogs(room.logs, bidEvents),
             },
             meta: { timerSeconds: room.rules.timerSeconds, resolved: false },
           };
@@ -4413,14 +4903,17 @@
             },
           };
 
-          if (shouldAutoResolveFromPasses(updatedRoom)) {
-            return buildLotResolutionResult(updatedRoom, expectedSerial, [passLog]);
+          const autoPassRes = applyAutoPasses(updatedRoom);
+          const passEvents = [...autoPassRes.autoPassLogs, passLog];
+
+          if (shouldAutoResolveFromPasses(autoPassRes.room)) {
+            return buildLotResolutionResult(autoPassRes.room, expectedSerial, passEvents);
           }
 
           return {
             patch: {
-              auction: updatedRoom.auction,
-              logs: [passLog, ...(room.logs || [])].slice(0, 40),
+              auction: autoPassRes.room.auction,
+              logs: mergeRoomLogs(room.logs, passEvents),
             },
             meta: { resolved: false },
           };
@@ -4520,14 +5013,17 @@
                 },
               };
 
-              if (shouldAutoResolveFromPasses(updatedRoom)) {
-                return buildLotResolutionResult(updatedRoom, expectedSerial, [aiPassLog]);
+              const autoPassRes = applyAutoPasses(updatedRoom);
+              const passEvents = [...autoPassRes.autoPassLogs, aiPassLog];
+
+              if (shouldAutoResolveFromPasses(autoPassRes.room)) {
+                return buildLotResolutionResult(autoPassRes.room, expectedSerial, passEvents);
               }
 
               return {
                 patch: {
-                  auction: updatedRoom.auction,
-                  logs: [aiPassLog, ...(latest.logs || [])].slice(0, 40),
+                  auction: autoPassRes.room.auction,
+                  logs: mergeRoomLogs(latest.logs, passEvents),
                 },
                 meta: { resolved: false, aiPassed: true, timerSeconds: latest.rules.timerSeconds },
               };
@@ -4546,14 +5042,17 @@
               },
             };
 
-            if (shouldAutoResolveFromPasses(updatedRoom)) {
-              return buildLotResolutionResult(updatedRoom, expectedSerial, [botBidLog]);
+            const autoPassRes = applyAutoPasses(updatedRoom);
+            const bidEvents = [...autoPassRes.autoPassLogs, botBidLog];
+
+            if (shouldAutoResolveFromPasses(autoPassRes.room)) {
+              return buildLotResolutionResult(autoPassRes.room, expectedSerial, bidEvents);
             }
 
             return {
               patch: {
-                auction: updatedRoom.auction,
-                logs: [botBidLog, ...(latest.logs || [])].slice(0, 40),
+                auction: autoPassRes.room.auction,
+                logs: mergeRoomLogs(latest.logs, bidEvents),
               },
               meta: { timerSeconds: latest.rules.timerSeconds, resolved: false },
             };
@@ -4730,11 +5229,10 @@
             const fillResult = (!allSquadsFull && nextHiddenIdx === -1)
               ? assignRandomUnsoldToIncompleteTeams(room)
               : null;
-            const logs = [
+            const logs = mergeRoomLogs(room.logs, [
               { text: '🏁 Auction complete! Calculating Multiverse Battle Verdict...', type: 'info', time: nowTime() },
               ...(fillResult ? fillResult.autoLogs : []),
-              ...(room.logs || []),
-            ].slice(0, 40);
+            ]);
 
             return {
               patch: {
@@ -4751,32 +5249,44 @@
             idx === nextHiddenIdx ? { ...p, status: 'ACTIVE' } : p
           );
           const timerEndsAt = Date.now() + room.rules.timerSeconds * 1000;
+          const nextAuction = {
+            activeSerial: nextItem.serial,
+            phase: 'BIDDING',
+            currentBidHalf: 0,
+            highestBidderId: null,
+            passedTeamIds: [],
+            timerEndsAt,
+            transitionEndsAt: 0,
+            isPaused: false,
+            pausedRemainingMs: 0,
+            lastResult: null,
+          };
+          const openLotLog = {
+            text: nextItem.isBlind
+              ? `🕶️ Lot #${nextItem.serial}: MYSTERY BLIND LOT (Hidden until sold!)`
+              : `🎲 Lot #${nextItem.serial} revealed: ${nextItem.char.name} (${nextItem.char.ovr} OVR)`,
+            type: 'info',
+            time: nowTime(),
+          };
+          const nextRoom = { ...room, pool: updatedPool, auction: nextAuction };
+          const autoPassRes = applyAutoPasses(nextRoom);
+          const openEvents = [...autoPassRes.autoPassLogs, openLotLog];
+
+          if (shouldAutoResolveFromPasses(autoPassRes.room)) {
+            const resolvedRes = buildLotResolutionResult(autoPassRes.room, nextItem.serial, openEvents);
+            if (resolvedRes.patch) {
+              return {
+                patch: resolvedRes.patch,
+                meta: { timerSeconds: room.rules.timerSeconds },
+              };
+            }
+          }
 
           return {
             patch: {
               pool: updatedPool,
-              auction: {
-                activeSerial: nextItem.serial,
-                phase: 'BIDDING',
-                currentBidHalf: 0,
-                highestBidderId: null,
-                passedTeamIds: [],
-                timerEndsAt,
-                transitionEndsAt: 0,
-                isPaused: false,
-                pausedRemainingMs: 0,
-                lastResult: null,
-              },
-              logs: [
-                {
-                  text: nextItem.isBlind
-                    ? `🕶️ Lot #${nextItem.serial}: MYSTERY BLIND LOT (Hidden until sold!)`
-                    : `🎲 Lot #${nextItem.serial} revealed: ${nextItem.char.name} (${nextItem.char.ovr} OVR)`,
-                  type: 'info',
-                  time: nowTime(),
-                },
-                ...(room.logs || []),
-              ].slice(0, 40),
+              auction: autoPassRes.room.auction,
+              logs: mergeRoomLogs(room.logs, openEvents),
             },
             meta: { timerSeconds: room.rules.timerSeconds },
           };
@@ -4807,7 +5317,7 @@
           const rem = Math.max(500, targetEnd - Date.now());
           await patchRoom(local.roomId, {
             auction: { ...auction, isPaused: true, pausedRemainingMs: rem },
-            logs: [{ text: '⏸ Host paused the auction.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
+            logs: mergeRoomLogs(local.roomData.logs, [{ text: '⏸ Host paused the auction.', type: 'info', time: nowTime() }]),
           });
         } else {
           const rem = auction.pausedRemainingMs || local.roomData.rules.timerSeconds * 1000;
@@ -4820,7 +5330,7 @@
           };
           await patchRoom(local.roomId, {
             auction: updatedAuction,
-            logs: [{ text: '▶ Host resumed the auction.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
+            logs: mergeRoomLogs(local.roomData.logs, [{ text: '▶ Host resumed the auction.', type: 'info', time: nowTime() }]),
           });
         }
       } finally {
@@ -4855,7 +5365,7 @@
       if (!isHost() || !local.roomData) return;
       await patchRoom(local.roomId, {
         status: 'VERDICT',
-        logs: [{ text: '⏭ Host ended the auction early and proceeded to Battle Verdict.', type: 'info', time: nowTime() }, ...(local.roomData.logs || [])].slice(0, 40),
+        logs: mergeRoomLogs(local.roomData.logs, [{ text: '⏭ Host ended the auction early and proceeded to Battle Verdict.', type: 'info', time: nowTime() }]),
       });
     };
 
@@ -4883,9 +5393,10 @@
       }).sort((a, b) => b.totalPower - a.totalPower);
 
       const champ = scoredTeams[0];
-      document.getElementById('verdictWinnerTitle').textContent = `${champ.name.toUpperCase()} WINS THE WAR!`;
+      const champOwnerName = champ.captainName || champ.name;
+      document.getElementById('verdictWinnerTitle').textContent = `${champOwnerName.toUpperCase()} WINS THE WAR!`;
       document.getElementById('verdictWinnerSubtitle').textContent =
-        `Captained by ${champ.captainName} • Composite Battle Power: ${champ.totalPower} PTS (${champ.ovrSum} Base OVR + ${champ.synergyBonus} Synergy)`;
+        `${champ.name} • Composite Battle Power: ${champ.totalPower} PTS (${champ.ovrSum} Base OVR + ${champ.synergyBonus} Synergy)`;
 
       // Find Tournament MVP (highest OVR drafted) & Best Value Steal (highest OVR per rupee)
       const allDrafted = scoredTeams.flatMap(t =>
@@ -5019,7 +5530,7 @@
             pausedRemainingMs: 0,
             lastResult: null,
           },
-          logs: [{ text: '🔄 Host returned room to Lobby for a new match.', type: 'info', time: nowTime() }, ...(room.logs || [])].slice(0, 40),
+          logs: mergeRoomLogs(room.logs, [{ text: '🔄 Host returned room to Lobby for a new match.', type: 'info', time: nowTime() }]),
         });
       } finally {
         setBtnBusy('hostBackLobbyBtn', false);
@@ -5058,13 +5569,13 @@
         note: 'Mutant characters, comics, and screen adaptations belong to Marvel and Disney.',
       },
       {
-        universeId: 'theboys',
-        title: 'The Boys',
-        category: 'Indie & Series',
-        creators: 'Garth Ennis & Darick Robertson',
-        studioPublisher: 'Sony Pictures Television & Amazon MGM Studios / Dynamite Entertainment',
-        rightsHolder: 'Garth Ennis, Darick Robertson, Dynamite Entertainment & Amazon MGM Studios',
-        note: 'Creator-owned comic series published by Dynamite Entertainment; TV series by Sony & Amazon MGM.',
+        universeId: 'sololeveling',
+        title: 'Solo Leveling',
+        category: 'Anime & Manga',
+        creators: 'Chugong (Story) & DUBU (Redice Studio, Art)',
+        studioPublisher: 'A-1 Pictures / D&C Media / Kakao Entertainment',
+        rightsHolder: 'Chugong / DUBU (Redice Studio) / D&C Media / Solo Leveling Animation Partners',
+        note: 'Web novel and webtoon serialized by KakaoPage & D&C Media; anime adaptation produced by A-1 Pictures.',
       },
       {
         universeId: 'naruto',
@@ -5176,7 +5687,7 @@
       },
     ];
 
-    const CREDIT_CATEGORIES = ['All', 'Anime & Manga', 'Marvel & DC', 'Indie & Series'];
+    const CREDIT_CATEGORIES = ['All', 'Anime & Manga', 'Marvel & DC'];
 
     function renderFranchiseCreditCard(credit) {
       const univ = UNIVERSES.find(u => u.id === credit.universeId);
