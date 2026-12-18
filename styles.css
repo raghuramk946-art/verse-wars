@@ -1,0 +1,195 @@
+:root {
+  --vw-bg: #090A0D;
+  --vw-bg-subtle: #0D0F14;
+  --vw-surface: #12151C;
+  --vw-surface-elevated: #171B24;
+  --vw-surface-inset: #0B0D12;
+  --vw-border: rgba(255, 255, 255, 0.08);
+  --vw-border-strong: rgba(255, 255, 255, 0.14);
+  --vw-cyan: #22D3EE;
+  --vw-violet: #8B5CF6;
+  --vw-text: #F4F4F5;
+  --vw-muted: #A1A1AA;
+}
+html, body {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button, a, input, select, [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: var(--vw-bg);
+  color: var(--vw-text);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.font-display {
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.05em;
+}
+.font-mono, .vw-num {
+  font-variant-numeric: tabular-nums;
+}
+/* Studio Layered Surface System */
+.glass-panel,
+.vw-surface {
+  background: linear-gradient(180deg, #141820 0%, #10131A 100%);
+  border: 1px solid var(--vw-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 14px 36px -18px rgba(0, 0, 0, 0.85);
+}
+.vw-surface-elevated {
+  background: linear-gradient(180deg, #181D27 0%, #131720 100%);
+  border: 1px solid var(--vw-border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 44px -18px rgba(0, 0, 0, 0.9);
+}
+.vw-surface-inset {
+  background: var(--vw-surface-inset);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+/* Architectural Arena Backdrop Grid */
+.vw-grid-overlay {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 40%, transparent 100%);
+}
+/* Button System (Low-Latency Touch + Desktop Feedback) */
+.vw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  transition: transform 0.06s ease, opacity 0.1s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.vw-btn:active:not(:disabled) {
+  transform: scale(0.975) translateY(1px);
+  filter: brightness(1.07);
+}
+.vw-btn:disabled {
+  cursor: not-allowed;
+}
+.vw-btn:focus-visible,
+.vw-input:focus-visible,
+.vw-select:focus-visible {
+  outline: 2px solid rgba(34, 211, 238, 0.75);
+  outline-offset: 2px;
+}
+.vw-btn-primary {
+  background: #22D3EE;
+  color: #061318;
+  border: 1px solid rgba(165, 243, 252, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 22px -10px rgba(34, 211, 238, 0.45);
+}
+.vw-btn-violet {
+  background: #7C3AED;
+  color: #FAFAFA;
+  border: 1px solid rgba(196, 181, 253, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgba(124, 58, 237, 0.45);
+}
+.vw-btn-emerald {
+  background: #10B981;
+  color: #041911;
+  border: 1px solid rgba(167, 243, 208, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -10px rgba(16, 185, 129, 0.45);
+}
+.vw-btn-secondary {
+  background: #191D26;
+  color: #E4E4E7;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.vw-btn-danger {
+  background: rgba(225, 29, 72, 0.14);
+  color: #FDA4AF;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+.vw-btn-danger-solid {
+  background: #DC2626;
+  color: #FFFFFF;
+  border: 1px solid rgba(254, 202, 202, 0.28);
+}
+.vw-btn-amber-solid {
+  background: #D97706;
+  color: #FFFFFF;
+  border: 1px solid rgba(253, 230, 138, 0.28);
+}
+@media (hover: hover) and (pointer: fine) {
+  .vw-btn-primary:hover:not(:disabled) {
+    background: #38E0F8;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px -10px rgba(34, 211, 238, 0.6);
+  }
+  .vw-btn-violet:hover:not(:disabled) {
+    background: #8B5CF6;
+  }
+  .vw-btn-emerald:hover:not(:disabled) {
+    background: #34D399;
+  }
+  .vw-btn-secondary:hover:not(:disabled) {
+    background: #212632;
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+  .vw-btn-danger:hover:not(:disabled) {
+    background: rgba(225, 29, 72, 0.24);
+    border-color: rgba(244, 63, 94, 0.55);
+    color: #FFE4E6;
+  }
+  .vw-btn-danger-solid:hover:not(:disabled) {
+    background: #EF4444;
+  }
+  .vw-btn-amber-solid:hover:not(:disabled) {
+    background: #F59E0B;
+  }
+}
+/* Form Controls */
+.vw-input,
+.vw-select {
+  background: #0B0D12;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #F4F4F5;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+.vw-input:focus,
+.vw-select:focus {
+  border-color: rgba(34, 211, 238, 0.7);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12);
+  outline: none;
+}
+.vw-input::placeholder {
+  color: #71717A;
+}
+/* Custom thin scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0B0D12;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Validate vercel.json and HTML script syntax & integrity
+      - name: Validate vercel.json, HTML, CSS, and JS module integrity
         run: |
           python3 - <<'PY'
           import json
@@ -28,18 +28,22 @@ jobs:
 
           json.loads(Path("vercel.json").read_text(encoding="utf-8"))
           html = Path("verse_wars_multiverse_auction_arena.html").read_text(encoding="utf-8")
+          css = Path("styles.css").read_text(encoding="utf-8")
+          js_code = Path("app.js").read_text(encoding="utf-8")
 
-          scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
-          assert len(scripts) >= 2, "Expected Firebase config and module scripts"
-          Path("/tmp/main.mjs").write_text(scripts[-1], encoding="utf-8")
+          assert len(css.strip()) > 0, "Expected non-empty styles.css"
+          assert 'href="./styles.css"' in html, "Expected styles.css link in HTML"
+          assert 'src="./app.js"' in html, "Expected app.js module script in HTML"
+
+          Path("/tmp/main.mjs").write_text(js_code, encoding="utf-8")
           subprocess.run(["node", "--check", "/tmp/main.mjs"], check=True)
 
           # Verify 16 unique universes and 16 matching franchise credits
-          u_block = html.split("const UNIVERSES = [", 1)[1].split("const ANILIST_MEDIA_IDS", 1)[0]
+          u_block = js_code.split("const UNIVERSES = [", 1)[1].split("const ANILIST_MEDIA_IDS", 1)[0]
           u_ids = re.findall(r"^\s*id:\s*'([^']+)'", u_block, re.M)
           assert len(u_ids) == 16 and len(set(u_ids)) == 16, f"Unexpected UNIVERSES: {u_ids}"
 
-          c_block = html.split("const FRANCHISE_CREDITS = [", 1)[1].split("const CREDIT_CATEGORIES", 1)[0]
+          c_block = js_code.split("const FRANCHISE_CREDITS = [", 1)[1].split("const CREDIT_CATEGORIES", 1)[0]
           c_ids = re.findall(r"universeId:\s*'([^']+)'", c_block)
           assert len(c_ids) == 16 and set(c_ids) == set(u_ids), f"Credits mismatch: {c_ids}"
 
