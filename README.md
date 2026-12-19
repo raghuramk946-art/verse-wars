@@ -24,7 +24,7 @@ A real-time multiplayer squad auction and battle-rating web game built by indepe
 | --- | --- | --- |
 | **Marvel & DC** | MCU, DCU, X-Men | 72 (24 each) |
 | **Anime & Manga** | Naruto, Bleach, One Piece, Black Clover, Jujutsu Kaisen, Demon Slayer, Dragon Ball, One Punch Man | 192 (24 each) |
-| **Indie & Series** | The Boys | 24 |
+
 
 ---
 
