@@ -2258,11 +2258,14 @@ function renderCreateRoomSetup() {
   document.getElementById('lobbyScreenTitle').textContent = 'CREATE AUCTION ROOM';
 
   document.getElementById('lobbyRoomCodeBox').classList.add('hidden');
+  document.getElementById('guestLobbyUniverseCard')?.classList.add('hidden');
   document.getElementById('lobbyCaptainsCol').classList.add('hidden');
   document.getElementById('createRoomConfirmContainer').classList.remove('hidden');
 
   const configCol = document.getElementById('lobbyConfigCol');
   configCol.className = 'lg:col-span-12 max-w-4xl mx-auto w-full space-y-5';
+  const captainsHeading = document.getElementById('lobbyCaptainsHeading');
+  if (captainsHeading) captainsHeading.textContent = '3. TEAM CAPTAINS';
 
   renderUniverseAndRules(rules, true);
 }
@@ -2280,11 +2283,35 @@ function renderLobby(room) {
 
   document.getElementById('lobbyRoomCodeBox').classList.remove('hidden');
   document.getElementById('lobbyRoomCodeDisplay').textContent = room.roomId;
-  document.getElementById('lobbyCaptainsCol').classList.remove('hidden');
   document.getElementById('createRoomConfirmContainer').classList.add('hidden');
 
+  const univ = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
+  const guestCard = document.getElementById('guestLobbyUniverseCard');
   const configCol = document.getElementById('lobbyConfigCol');
-  configCol.className = 'lg:col-span-7 space-y-5';
+  const captainsCol = document.getElementById('lobbyCaptainsCol');
+  const captainsHeading = document.getElementById('lobbyCaptainsHeading');
+
+  if (host) {
+    if (guestCard) guestCard.classList.add('hidden');
+    configCol.className = 'lg:col-span-7 space-y-5';
+    captainsCol.className = 'lg:col-span-5 space-y-5 scroll-mt-24';
+    if (captainsHeading) captainsHeading.textContent = '3. TEAM CAPTAINS';
+  } else {
+    if (guestCard) {
+      guestCard.classList.remove('hidden');
+      const accentEl = document.getElementById('guestUniverseAccentBar');
+      if (accentEl) accentEl.style.background = univ.accent;
+      const nameEl = document.getElementById('guestUniverseName');
+      if (nameEl) nameEl.textContent = univ.name;
+      const tagEl = document.getElementById('guestUniverseTagline');
+      if (tagEl) tagEl.textContent = univ.tagline;
+      const charsEl = document.getElementById('guestUniverseCharsBadge');
+      if (charsEl) charsEl.textContent = `${univ.characters.length} Fighters`;
+    }
+    configCol.className = 'hidden';
+    captainsCol.className = 'lg:col-span-12 max-w-3xl mx-auto w-full space-y-5 scroll-mt-24';
+    if (captainsHeading) captainsHeading.textContent = 'TEAM CAPTAINS';
+  }
 
   document.getElementById('lobbyPlayersCount').textContent = `${room.players.length} Player${room.players.length === 1 ? '' : 's'} in Lobby`;
 
@@ -2349,9 +2376,11 @@ function renderLobby(room) {
   if (local.pendingJoinScrollRoomId && local.pendingJoinScrollRoomId === room.roomId && local.activeScreen === 'lobbyScreen') {
     local.pendingJoinScrollRoomId = null;
     requestAnimationFrame(() => {
-      const captainsEl = document.getElementById('lobbyCaptainsCol');
-      if (captainsEl && !captainsEl.classList.contains('hidden')) {
-        captainsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const targetEl = document.getElementById('guestLobbyUniverseCard');
+      const fallbackEl = document.getElementById('lobbyCaptainsCol');
+      const scrollTarget = (targetEl && !targetEl.classList.contains('hidden')) ? targetEl : fallbackEl;
+      if (scrollTarget && !scrollTarget.classList.contains('hidden')) {
+        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     });
   }
@@ -2921,6 +2950,11 @@ function updateAuctionTabLayout(room) {
         : 'bg-transparent text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
     }`;
   });
+
+  const chatDot = document.getElementById('auctionTabChatDot');
+  if (chatDot) {
+    chatDot.classList.toggle('hidden', (local.unreadChatCount || 0) <= 0 || tab === 'chat');
+  }
 }
 
 window.setAuctionTab = (tab) => {

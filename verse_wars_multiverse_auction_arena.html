@@ -293,6 +293,21 @@
         </div>
       </div>
 
+      <!-- Guest-Only View: Selected Verse Spotlight (Shown to joined non-host players) -->
+      <div id="guestLobbyUniverseCard" class="hidden max-w-3xl mx-auto w-full vw-surface-elevated rounded-xl p-5 sm:p-6 relative overflow-hidden scroll-mt-24">
+        <div id="guestUniverseAccentBar" class="absolute left-0 inset-y-0 w-1 bg-cyan-400"></div>
+        <div class="flex flex-wrap items-center justify-between gap-3 pl-2">
+          <div>
+            <span class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-400">Battle Verse Selected</span>
+            <h3 id="guestUniverseName" class="font-display text-3xl sm:text-4xl text-zinc-50 leading-none mt-1">UNIVERSE</h3>
+            <p id="guestUniverseTagline" class="text-xs sm:text-sm text-zinc-400 mt-1">Tagline</p>
+          </div>
+          <span id="guestUniverseCharsBadge" class="px-3 py-1 rounded-lg font-mono text-xs font-bold bg-white/[0.06] text-cyan-300 border border-white/[0.1] shrink-0">
+            24 Fighters
+          </span>
+        </div>
+      </div>
+
       <div id="lobbyGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Left Column: Universe & Match Rules -->
         <div id="lobbyConfigCol" class="lg:col-span-7 space-y-5">
@@ -427,7 +442,7 @@
         <div id="lobbyCaptainsCol" class="lg:col-span-5 space-y-5 scroll-mt-24">
           <div class="vw-surface rounded-xl p-5 space-y-4">
             <div class="flex items-center justify-between border-b border-white/[0.06] pb-3">
-              <h3 class="font-display text-2xl text-zinc-50 leading-none">3. TEAM CAPTAINS</h3>
+              <h3 id="lobbyCaptainsHeading" class="font-display text-2xl text-zinc-50 leading-none">3. TEAM CAPTAINS</h3>
               <span id="lobbyPlayersCount" class="font-mono text-xs font-semibold text-cyan-400">1 Player in Lobby</span>
             </div>
 
@@ -755,7 +770,10 @@
             <!-- 4th: Chat -->
             <button type="button" id="auctionTabBtnChat" data-auction-tab="chat" onclick="setAuctionTab('chat')"
               class="vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all">
-              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span class="relative inline-flex shrink-0">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span id="auctionTabChatDot" class="hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#0B0D12]" aria-label="Unread chat messages"></span>
+              </span>
               <span class="font-mono text-[11px] uppercase tracking-wider">Chat</span>
             </button>
           </div>
