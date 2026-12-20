@@ -60,6 +60,79 @@ service cloud.firestore {
         && request.resource.data.logs is list;
     }
 
+    function isValidLiveAuctionPhase(phase) {
+      return phase in ['BIDDING', 'RESULT', 'VERDICT_READY'];
+    }
+
+    function isValidLiveAuctionState() {
+      return !('perfect' in resource.data.auction)
+        && !('perfect' in request.resource.data.auction)
+        && 'phase' in resource.data.auction
+        && 'phase' in request.resource.data.auction
+        && isValidLiveAuctionPhase(request.resource.data.auction.phase)
+        && request.resource.data.auction.activeSerial is int
+        && request.resource.data.auction.activeSerial >= 1
+        && request.resource.data.auction.currentBidHalf is number
+        && request.resource.data.auction.currentBidHalf >= 0
+        && (
+          // Remaining on the same active bidding lot: currentBidHalf cannot decrease
+          (
+            resource.data.auction.phase == 'BIDDING'
+            && request.resource.data.auction.phase == 'BIDDING'
+            && request.resource.data.auction.activeSerial == resource.data.auction.activeSerial
+            && request.resource.data.auction.currentBidHalf >= resource.data.auction.currentBidHalf
+          )
+          // Resolving the same lot (timer expiry or auto-resolve on bid/pass): BIDDING -> RESULT
+          || (
+            resource.data.auction.phase == 'BIDDING'
+            && request.resource.data.auction.phase == 'RESULT'
+            && request.resource.data.auction.activeSerial == resource.data.auction.activeSerial
+            && request.resource.data.auction.currentBidHalf >= resource.data.auction.currentBidHalf
+          )
+          // Staying in RESULT on the same lot (e.g. heartbeat, chat, or player leave during banner)
+          || (
+            resource.data.auction.phase == 'RESULT'
+            && request.resource.data.auction.phase == 'RESULT'
+            && request.resource.data.auction.activeSerial == resource.data.auction.activeSerial
+            && request.resource.data.auction.currentBidHalf == resource.data.auction.currentBidHalf
+          )
+          // Guest failover advancing RESULT -> next lot (BIDDING, or RESULT if auto-resolved on reveal):
+          // resets currentBidHalf to 0 for the new activeSerial
+          || (
+            resource.data.auction.phase == 'RESULT'
+            && request.resource.data.auction.phase in ['BIDDING', 'RESULT']
+            && request.resource.data.auction.activeSerial > resource.data.auction.activeSerial
+            && request.resource.data.auction.currentBidHalf == 0
+          )
+          // Advancing to VERDICT_READY (guest failover at end of auction) on the same lot
+          || (
+            resource.data.auction.phase in ['BIDDING', 'RESULT']
+            && request.resource.data.auction.phase == 'VERDICT_READY'
+            && request.resource.data.auction.activeSerial == resource.data.auction.activeSerial
+            && request.resource.data.auction.currentBidHalf == resource.data.auction.currentBidHalf
+          )
+          // Staying in VERDICT_READY (e.g. heartbeat, chat, or player leave awaiting host verdict)
+          || (
+            resource.data.auction.phase == 'VERDICT_READY'
+            && request.resource.data.auction.phase == 'VERDICT_READY'
+            && request.resource.data.auction.activeSerial == resource.data.auction.activeSerial
+            && request.resource.data.auction.currentBidHalf == resource.data.auction.currentBidHalf
+          )
+        );
+    }
+
+    function isValidPerfectAuctionState() {
+      return 'perfect' in resource.data.auction
+        && 'perfect' in request.resource.data.auction
+        && !('phase' in resource.data.auction)
+        && !('phase' in request.resource.data.auction)
+        && request.resource.data.auction.perfect is map
+        && request.resource.data.auction.perfect.phase in ['ACTIVE', 'SHOWDOWN']
+        && request.resource.data.auction.currentBidHalf is number
+        && request.resource.data.auction.currentBidHalf >= 0
+        && request.resource.data.auction.currentBidHalf >= resource.data.auction.currentBidHalf;
+    }
+
     function participantAuctionUpdateAllowed() {
       return resource.data.status == 'AUCTION'
         && request.resource.data.status == 'AUCTION'
@@ -72,6 +145,7 @@ service cloud.firestore {
         && request.resource.data.pool is list
         && request.resource.data.pool.size() == resource.data.pool.size()
         && request.resource.data.auction is map
+        && request.resource.data.auction.isPaused is bool
         && request.resource.data.auction.isPaused == resource.data.auction.isPaused
         && (
           resource.data.auction.isPaused == false
@@ -80,7 +154,7 @@ service cloud.firestore {
             && request.resource.data.pool == resource.data.pool
           )
         )
-        && request.resource.data.auction.currentBidHalf >= resource.data.auction.currentBidHalf
+        && (isValidLiveAuctionState() || isValidPerfectAuctionState())
         && request.resource.data.logs is list;
     }
 

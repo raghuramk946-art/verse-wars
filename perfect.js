@@ -164,7 +164,21 @@ export function initPerfectCharacterModule(ctx) {
     formatRelativeAge,
     vwIcon,
     rollDurationMs,
+    getParticipantPresenceStatus,
+    renderPresenceBadgeHTML,
+    sendPresenceHeartbeat,
   } = ctx;
+
+  const getPresenceStatus = typeof getParticipantPresenceStatus === 'function'
+    ? getParticipantPresenceStatus
+    : ((_room, _uid, team) => (team?.leftRoom || team?.leftMidDuel || team?.leftAtVerdict) ? 'left' : (team?.isAI ? 'ai' : 'online'));
+  const renderPresenceBadge = typeof renderPresenceBadgeHTML === 'function'
+    ? renderPresenceBadgeHTML
+    : ((status) => status === 'left'
+      ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/45 shrink-0">LEFT ROOM</span>'
+      : (status === 'offline'
+        ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/45 shrink-0">OFFLINE</span>'
+        : ''));
 
   const ROLL_DURATION_MS = Number.isFinite(rollDurationMs) ? Math.max(0, rollDurationMs) : 1150;
 
@@ -359,6 +373,7 @@ export function initPerfectCharacterModule(ctx) {
 
   const pLocal = {
     timerRAF: null,
+    watchdogInterval: null,
     botTimeout: null,
     botScheduledSig: '',
     stealMode: false,
@@ -372,8 +387,8 @@ export function initPerfectCharacterModule(ctx) {
     roundClockSig: '',
     localRollEndMs: 0,
     localRoundEndMs: 0,
-    timeoutSelfSig: '',
-    timeoutAllSig: '',
+    resolvingTimeout: false,
+    lastTimeoutAttemptMs: 0,
     advanceSentSig: '',
     placeInFlight: false,
     lastLeftSlotsSig: '',
@@ -394,6 +409,10 @@ export function initPerfectCharacterModule(ctx) {
     if (pLocal.timerRAF) {
       cancelAnimationFrame(pLocal.timerRAF);
       pLocal.timerRAF = null;
+    }
+    if (pLocal.watchdogInterval) {
+      clearInterval(pLocal.watchdogInterval);
+      pLocal.watchdogInterval = null;
     }
     clearTimeout(pLocal.botTimeout);
     pLocal.botTimeout = null;
@@ -416,8 +435,8 @@ export function initPerfectCharacterModule(ctx) {
     pLocal.roundClockSig = '';
     pLocal.localRollEndMs = 0;
     pLocal.localRoundEndMs = 0;
-    pLocal.timeoutSelfSig = '';
-    pLocal.timeoutAllSig = '';
+    pLocal.resolvingTimeout = false;
+    pLocal.lastTimeoutAttemptMs = 0;
     pLocal.advanceSentSig = '';
     pLocal.placeInFlight = false;
     pLocal.lastLeftSlotsSig = '';
@@ -430,8 +449,8 @@ export function initPerfectCharacterModule(ctx) {
     const sig = `${room.matchId || room.roomId}_${round}`;
     if (pLocal.roundClockSig === sig) return;
     pLocal.roundClockSig = sig;
-    pLocal.timeoutSelfSig = '';
-    pLocal.timeoutAllSig = '';
+    pLocal.resolvingTimeout = false;
+    pLocal.lastTimeoutAttemptMs = 0;
     pLocal.advanceSentSig = '';
     pLocal.placeInFlight = false;
     pLocal.lastLeftSlotsSig = '';
@@ -439,10 +458,20 @@ export function initPerfectCharacterModule(ctx) {
     pLocal.lastCenterSig = '';
     const now = Date.now();
     const timerSec = Number(room.rules?.roundTimerSeconds) || 20;
-    const serverSpan = (Number(perf.roundEndsAt) || 0) - (Number(perf.roundStartedAt) || 0);
+    const serverStartedAt = Number(perf.roundStartedAt) || 0;
+    const serverEndsAt = Number(perf.roundEndsAt) || 0;
+    const serverSpan = serverEndsAt - serverStartedAt;
     const totalDuration = serverSpan >= 5000 ? serverSpan : (ROLL_DURATION_MS + timerSec * 1000);
-    pLocal.localRollEndMs = now + ROLL_DURATION_MS;
-    pLocal.localRoundEndMs = now + (ROLL_DURATION_MS > 0 ? totalDuration : timerSec * 1000);
+    const remFromServer = serverEndsAt - now;
+    if (serverEndsAt > 0 && remFromServer >= -5000 && remFromServer <= totalDuration + 3500) {
+      pLocal.localRoundEndMs = serverEndsAt;
+      pLocal.localRollEndMs = serverStartedAt > 0
+        ? Math.min(serverEndsAt, serverStartedAt + ROLL_DURATION_MS)
+        : (now + ROLL_DURATION_MS);
+    } else {
+      pLocal.localRollEndMs = now + ROLL_DURATION_MS;
+      pLocal.localRoundEndMs = now + (ROLL_DURATION_MS > 0 ? totalDuration : timerSec * 1000);
+    }
   }
 
   function isRoundRolling(room, perf) {
@@ -517,7 +546,7 @@ export function initPerfectCharacterModule(ctx) {
         status: 'LOBBY',
         createdAt: Date.now(),
         rules,
-        players: [{ uid: user.uid, name: local.playerName }],
+        players: [{ uid: user.uid, name: local.playerName, hbSeq: 1, lastSeenAt: Date.now(), isOnline: true, leftRoom: false }],
         teams: [
           {
             id: 0,
@@ -618,13 +647,17 @@ export function initPerfectCharacterModule(ctx) {
         if (!alreadyIn && (!t2 || t2.captainUid || t2.isAI)) {
           return { reason: 'room_full' };
         }
-        const players = [...(latest.players || [])];
-        if (!players.some(p => p.uid === user.uid)) {
-          players.push({ uid: user.uid, name: local.playerName });
-        }
+        const nowMs = Date.now();
+        const existingPlayers = (latest.players || []).filter(p => p && p.uid);
+        const existingMine = existingPlayers.find(p => p.uid === user.uid);
+        const players = existingMine
+          ? existingPlayers.map(p => p.uid === user.uid
+            ? { ...p, name: local.playerName, hbSeq: (Number(p.hbSeq) || 0) + 1, lastSeenAt: nowMs, isOnline: true, leftRoom: false }
+            : p)
+          : [...existingPlayers, { uid: user.uid, name: local.playerName, hbSeq: 1, lastSeenAt: nowMs, isOnline: true, leftRoom: false }];
         const teams = latest.teams.map((t, idx) =>
           idx === 1 && !alreadyIn
-            ? { ...t, captainUid: user.uid, captainName: local.playerName, isAI: false }
+            ? { ...t, captainUid: user.uid, captainName: local.playerName, isAI: false, leftRoom: false, leftMidDuel: false, leftAtVerdict: false }
             : t
         );
         return {
@@ -689,6 +722,9 @@ export function initPerfectCharacterModule(ctx) {
     const p2Lifelines = pickMatchLifelines(cryptoShuffle, p1Lifelines);
     const teams = (room.teams || []).map((t, idx) => ({
       ...t,
+      leftRoom: false,
+      leftMidDuel: false,
+      leftAtVerdict: false,
       slots: emptyPerfectSlots(),
       lifelines: idx === 0 ? p1Lifelines : p2Lifelines,
       revealActive: false,
@@ -766,6 +802,7 @@ export function initPerfectCharacterModule(ctx) {
                   captainUid: null,
                   captainName: null,
                   isAI: false,
+                  leftRoom: false,
                   leftMidDuel: false,
                   leftAtVerdict: false,
                   slots: emptyPerfectSlots(),
@@ -777,9 +814,11 @@ export function initPerfectCharacterModule(ctx) {
                   activeCardIndex: 5,
                 }
           );
+          const remainingPlayers = (latest.players || []).filter(p => p && !p.leftRoom);
           return {
             patch: {
               status: 'LOBBY',
+              players: remainingPlayers,
               teams: clearedTeams,
               pool: [],
               auction: {
@@ -834,8 +873,11 @@ export function initPerfectCharacterModule(ctx) {
       const isMine = Boolean(uid && t.captainUid === uid);
       const isFilled = Boolean(t.captainUid || t.isAI);
       const roleTag = idx === 0 ? 'HOST • P1' : 'CHALLENGER • P2';
+      const presenceBadge = t.captainUid
+        ? renderPresenceBadge(getPresenceStatus(room, t.captainUid, t))
+        : '';
       const label = t.captainUid
-        ? escapeHtml(t.captainName)
+        ? `${escapeHtml(t.captainName)} ${presenceBadge}`
         : (t.isAI
           ? `${escapeHtml(t.captainName || 'Shadow Bot')} <span class="ml-1 px-1.5 py-0.5 rounded font-mono text-[9px] bg-violet-500/20 text-violet-300 border border-violet-400/35">AI BOT</span>`
           : '<span class="text-amber-300 italic">Waiting for player to join...</span>');
@@ -845,7 +887,7 @@ export function initPerfectCharacterModule(ctx) {
             <span class="font-mono text-[10px] font-bold uppercase tracking-wider ${idx === 0 ? 'text-cyan-300' : 'text-rose-300'}">${roleTag}</span>
             ${isMine ? '<span class="font-mono text-[9px] font-bold uppercase text-emerald-400">(YOU)</span>' : ''}
           </div>
-          <p class="text-base font-bold text-zinc-100">${label}</p>
+          <p class="text-base font-bold text-zinc-100 flex items-center gap-2 flex-wrap">${label}</p>
         </div>
       `;
     }).join('');
@@ -972,14 +1014,18 @@ export function initPerfectCharacterModule(ctx) {
     }).join('');
   }
 
-  function renderDuelCardHTML(team, card, isMine, isRolling, revealNumbers, hasPlacedThisRound) {
+  function renderDuelCardHTML(team, card, isMine, isRolling, revealNumbers, hasPlacedThisRound, presenceStatus = 'online') {
     const label = escapeHtml(team?.captainName || team?.name || 'Player');
+    const presenceBadge = renderPresenceBadge(presenceStatus);
     if (isRolling || !card) {
       return `
         <div class="sm:col-span-5 space-y-2 text-center">
-          <p class="font-mono text-[11px] font-bold uppercase tracking-wider ${isMine ? 'text-cyan-300' : 'text-rose-300'} truncate">
-            ${label} ${isMine ? '(YOU)' : ''}
-          </p>
+          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+            <p class="font-mono text-[11px] font-bold uppercase tracking-wider ${isMine ? 'text-cyan-300' : 'text-rose-300'} truncate">
+              ${label} ${isMine ? '(YOU)' : ''}
+            </p>
+            ${presenceBadge}
+          </div>
           <div class="rounded-2xl p-5 vw-surface-inset border border-white/[0.1] h-64 flex flex-col items-center justify-center gap-3">
             <div class="w-16 h-16 rounded-xl bg-white/[0.06] border border-cyan-400/35 flex items-center justify-center animate-pulse font-display text-3xl text-cyan-300">?</div>
             <p class="font-mono text-xs uppercase tracking-widest text-zinc-400">Rolling Anime Hero...</p>
@@ -998,9 +1044,12 @@ export function initPerfectCharacterModule(ctx) {
 
     return `
       <div class="sm:col-span-5 space-y-2 text-center">
-        <p class="font-mono text-[11px] font-bold uppercase tracking-wider ${isMine ? 'text-cyan-300' : 'text-rose-300'} truncate">
-          ${label} ${isMine ? '(YOU)' : ''}
-        </p>
+        <div class="flex items-center justify-center gap-1.5 flex-wrap">
+          <p class="font-mono text-[11px] font-bold uppercase tracking-wider ${isMine ? 'text-cyan-300' : 'text-rose-300'} truncate">
+            ${label} ${isMine ? '(YOU)' : ''}
+          </p>
+          ${presenceBadge}
+        </div>
         <div class="rounded-2xl p-4 bg-[#11151E] ${auraClass} space-y-3 relative overflow-hidden">
           <div class="flex items-center justify-between gap-2">
             ${renderRarityBadgeHTML(rarity)}
@@ -1020,7 +1069,7 @@ export function initPerfectCharacterModule(ctx) {
     `;
   }
 
-  function renderPerfectArena(room) {
+  function renderPerfectArena(room, isOptimistic = false) {
     const perf = room.auction?.perfect;
     if (!perf) return;
     if (perf.phase === 'SHOWDOWN') {
@@ -1048,6 +1097,8 @@ export function initPerfectCharacterModule(ctx) {
     document.getElementById('perfectPoolTag').textContent = verseLabel;
 
     const { myIdx, leftTeam, rightTeam } = getPlayerIndices(room);
+    const leftPresence = getPresenceStatus(room, leftTeam?.captainUid, leftTeam);
+    const rightPresence = getPresenceStatus(room, rightTeam?.captainUid, rightTeam);
     const leftPlaced = (leftTeam?.placedRounds || []).includes(round);
     const rightPlaced = (rightTeam?.placedRounds || []).includes(round);
     const leftCard = room.pool?.[leftTeam?.activeCardIndex ?? 0] || null;
@@ -1090,7 +1141,13 @@ export function initPerfectCharacterModule(ctx) {
     } else if (!leftPlaced && myIdx >= 0) {
       statusBanner.textContent = 'CLICK TO PLACE YOUR CHARACTER!';
     } else if (!rightPlaced) {
-      statusBanner.textContent = 'WAITING FOR OPPONENT...';
+      if (rightPresence === 'left') {
+        statusBanner.textContent = 'OPPONENT LEFT ROOM — AUTO-DRAFTING REMAINING SLOTS...';
+      } else if (rightPresence === 'offline') {
+        statusBanner.textContent = 'OPPONENT OFFLINE — AUTO-PLACES AT TIMER END...';
+      } else {
+        statusBanner.textContent = 'WAITING FOR OPPONENT...';
+      }
     } else {
       statusBanner.textContent = 'ROUND COMPLETE!';
     }
@@ -1111,8 +1168,18 @@ export function initPerfectCharacterModule(ctx) {
       targetCharName: stealTargetChar?.name || '',
     };
 
-    document.getElementById('perfectLeftHeader').textContent = `${leftTeam?.captainName || 'Player 1'}${myIdx >= 0 ? ' (YOU)' : ''}`;
-    document.getElementById('perfectRightHeader').textContent = rightTeam?.captainName || 'Opponent';
+    const leftHeaderEl = document.getElementById('perfectLeftHeader');
+    const rightHeaderEl = document.getElementById('perfectRightHeader');
+    if (leftHeaderEl) {
+      const lBadge = renderPresenceBadge(leftPresence);
+      leftHeaderEl.innerHTML = `<span class="truncate">${escapeHtml(leftTeam?.captainName || 'Player 1')}${myIdx >= 0 ? ' (YOU)' : ''}</span>${lBadge ? ` ${lBadge}` : ''}`;
+      leftHeaderEl.className = 'font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5 min-w-0';
+    }
+    if (rightHeaderEl) {
+      const rBadge = renderPresenceBadge(rightPresence);
+      rightHeaderEl.innerHTML = `<span class="truncate">${escapeHtml(rightTeam?.captainName || 'Opponent')}</span>${rBadge ? ` ${rBadge}` : ''}`;
+      rightHeaderEl.className = 'font-mono text-[11px] font-bold uppercase tracking-wider text-rose-300 flex items-center gap-1.5 min-w-0';
+    }
     document.getElementById('perfectLeftAvgBadge').textContent = 'AVG ??';
     document.getElementById('perfectRightAvgBadge').textContent = 'AVG ??';
 
@@ -1145,17 +1212,18 @@ export function initPerfectCharacterModule(ctx) {
 
     const centerSig = JSON.stringify({
       round, myIdx, isRolling, revealLeftCard, leftPlaced, rightPlaced,
+      leftPresence, rightPresence,
       leftCardId: leftCard?.id || null,
       rightCardId: rightCard?.id || null,
     });
     if (centerDuelEl && (pLocal.lastCenterSig !== centerSig || !centerDuelEl.innerHTML)) {
       pLocal.lastCenterSig = centerSig;
       centerDuelEl.innerHTML = `
-        ${renderDuelCardHTML(leftTeam, leftCard, myIdx >= 0, isRolling, revealLeftCard, leftPlaced)}
+        ${renderDuelCardHTML(leftTeam, leftCard, myIdx >= 0, isRolling, revealLeftCard, leftPlaced, leftPresence)}
         <div class="sm:col-span-1 flex items-center justify-center py-1">
           <span class="w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/45 flex items-center justify-center font-display text-xl text-amber-300 shadow-lg">VS</span>
         </div>
-        ${renderDuelCardHTML(rightTeam, rightCard, false, isRolling, false, rightPlaced)}
+        ${renderDuelCardHTML(rightTeam, rightCard, false, isRolling, false, rightPlaced, rightPresence)}
       `;
     }
 
@@ -1189,11 +1257,62 @@ export function initPerfectCharacterModule(ctx) {
       lifelineGrid.classList.toggle('sm:grid-cols-4', visibleCount > 2);
     }
 
-    if (leftPlaced && rightPlaced && (room.teams || []).length >= 2) {
-      advanceCompletedRoundIfNeeded(room);
+    if (!isOptimistic) {
+      if (leftPlaced && rightPlaced && (room.teams || []).length >= 2) {
+        advanceCompletedRoundIfNeeded(room);
+      }
+      startPerfectTimerLoop(room);
+      ensurePerfectWatchdog();
+      schedulePerfectBotMove(room);
     }
-    startPerfectTimerLoop(room);
-    schedulePerfectBotMove(room);
+  }
+
+  function refreshPerfectPresence(room) {
+    if (!room || room.status !== 'AUCTION' || room.rules?.gameMode !== 'perfect_character') return;
+    if (room.auction?.perfect?.phase === 'SHOWDOWN') return;
+    renderPerfectArena(room);
+  }
+
+  function runPerfectRoundChecks(latest) {
+    if (!latest || latest.status !== 'AUCTION' || latest.rules?.gameMode !== 'perfect_character') return false;
+    const perf = latest.auction?.perfect;
+    if (!perf || perf.phase === 'SHOWDOWN') return false;
+
+    const round = perf.round || 1;
+    const bothDone = (latest.teams || []).length >= 2 && (latest.teams || []).every(t => (t.placedRounds || []).includes(round));
+    if (bothDone) {
+      advanceCompletedRoundIfNeeded(latest);
+      return true;
+    }
+
+    const now = Date.now();
+    const isRolling = isRoundRolling(latest, perf);
+    const remMs = Math.max(0, pLocal.localRoundEndMs - now);
+    if (!isRolling && remMs <= 0 && !pLocal.resolvingTimeout && (now - (pLocal.lastTimeoutAttemptMs || 0)) >= 950) {
+      const resolveAll = now >= pLocal.localRoundEndMs + 2500;
+      const uid = getCurrentUser()?.uid;
+      const myTeam = uid ? (latest.teams || []).find(t => t.captainUid === uid) : null;
+      const myNeedsResolve = Boolean(myTeam && !(myTeam.placedRounds || []).includes(round));
+      if (resolveAll || myNeedsResolve) {
+        pLocal.lastTimeoutAttemptMs = now;
+        autoResolvePerfectRoundTimeout(latest, resolveAll);
+      }
+    }
+    return false;
+  }
+
+  function ensurePerfectWatchdog() {
+    if (pLocal.watchdogInterval) return;
+    pLocal.watchdogInterval = setInterval(() => {
+      const latest = local.roomData;
+      if (!latest || latest.status !== 'AUCTION' || latest.rules?.gameMode !== 'perfect_character' || latest.auction?.perfect?.phase === 'SHOWDOWN') {
+        clearInterval(pLocal.watchdogInterval);
+        pLocal.watchdogInterval = null;
+        return;
+      }
+      runPerfectRoundChecks(latest);
+      schedulePerfectBotMove(latest);
+    }, 1000);
   }
 
   function startPerfectTimerLoop(room) {
@@ -1229,36 +1348,33 @@ export function initPerfectCharacterModule(ctx) {
         }
       }
 
-      const round = perf.round || 1;
-      const bothDone = (latest.teams || []).length >= 2 && (latest.teams || []).every(t => (t.placedRounds || []).includes(round));
-      if (bothDone) {
-        advanceCompletedRoundIfNeeded(latest);
-        return;
-      }
-
       // Re-render once roll animation window finishes
       if (!isRolling && statusBannerEl?.textContent === 'ROLLING...') {
         renderPerfectArena(latest);
         return;
       }
 
-      if (!isRolling && remMs <= 0) {
-        const sig = `${latest.matchId || latest.roomId}_${round}`;
-        if (pLocal.timeoutSelfSig !== sig) {
-          pLocal.timeoutSelfSig = sig;
-          autoResolvePerfectRoundTimeout(latest, false);
-        }
-        // Any active participant (Guest or Host) resolves offline/unplaced players after grace window
-        if (now >= pLocal.localRoundEndMs + 2500 && pLocal.timeoutAllSig !== sig) {
-          pLocal.timeoutAllSig = sig;
-          autoResolvePerfectRoundTimeout(latest, true);
-          return;
-        }
-      }
+      runPerfectRoundChecks(latest);
 
       pLocal.timerRAF = requestAnimationFrame(tick);
     };
     pLocal.timerRAF = requestAnimationFrame(tick);
+  }
+
+  if (typeof document !== 'undefined' && typeof window !== 'undefined' && typeof window.addEventListener === 'function' && typeof document.addEventListener === 'function') {
+    const resumePerfect = () => {
+      const latest = local.roomData;
+      if (!latest || latest.status !== 'AUCTION' || latest.rules?.gameMode !== 'perfect_character') return;
+      if (latest.auction?.perfect?.phase === 'SHOWDOWN') return;
+      startPerfectTimerLoop(latest);
+      ensurePerfectWatchdog();
+      schedulePerfectBotMove(latest);
+      runPerfectRoundChecks(latest);
+    };
+    window.addEventListener('online', resumePerfect);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) resumePerfect();
+    });
   }
 
   function applyRoundProgression(room, teams, round) {
@@ -1353,6 +1469,25 @@ export function initPerfectCharacterModule(ctx) {
     triggerTapFeedback();
 
     const expectedRound = perf.round;
+    const myIdxSnap = (room.teams || []).findIndex(t => t.captainUid === user.uid);
+    const myTeamSnap = myIdxSnap >= 0 ? room.teams[myIdxSnap] : null;
+    if (myTeamSnap && !myTeamSnap.slots?.[statKey] && !(myTeamSnap.placedRounds || []).includes(expectedRound)) {
+      const cardSnap = room.pool?.[myTeamSnap.activeCardIndex];
+      if (cardSnap) {
+        pLocal.seeBestHint = null;
+        const optimisticTeams = room.teams.map((t, idx) =>
+          idx === myIdxSnap
+            ? {
+                ...t,
+                revealActive: false,
+                slots: { ...t.slots, [statKey]: { char: cardSnap, round: expectedRound, stolen: false } },
+                placedRounds: [...(t.placedRounds || []), expectedRound],
+              }
+            : t
+        );
+        renderPerfectArena({ ...room, teams: optimisticTeams }, true);
+      }
+    }
     try {
       const res = await mutateRoom(local.roomId, (latest) => {
         const latestPerf = latest.auction?.perfect;
@@ -1385,10 +1520,13 @@ export function initPerfectCharacterModule(ctx) {
         playTone(640, 0.09, 'triangle', 0.11);
         pLocal.seeBestHint = null;
         if (local.roomData) renderPerfectArena(local.roomData);
-      } else if (res.reason === 'not_player') {
-        showToast('Could not match your player slot — try rejoining the room.', 'error');
-      } else if (res.reason === 'missing_card') {
-        showToast('Rolled card missing — please wait a second and tap again.', 'error');
+      } else {
+        if (local.roomData) renderPerfectArena(local.roomData);
+        if (res.reason === 'not_player') {
+          showToast('Could not match your player slot — try rejoining the room.', 'error');
+        } else if (res.reason === 'missing_card') {
+          showToast('Rolled card missing — please wait a second and tap again.', 'error');
+        }
       }
     } catch (err) {
       console.error('[VW] Place slot error:', err);
@@ -1447,7 +1585,13 @@ export function initPerfectCharacterModule(ctx) {
         }
       }
       if (!bestKey) return;
-      await mutateRoom(local.roomId, (latest) => {
+      pLocal.seeBestHint = { round, cardId: card.id, statKey: bestKey };
+      playTone(760, 0.12, 'triangle', 0.12);
+      const optTeams = room.teams.map((t, i) =>
+        i === myIdx ? { ...t, lifelines: { ...t.lifelines, seeBest: 0 } } : t
+      );
+      renderPerfectArena({ ...room, teams: optTeams }, true);
+      const res = await mutateRoom(local.roomId, (latest) => {
         const idx = latest.teams.findIndex(t => t.captainUid === user.uid);
         if (idx === -1 || (latest.teams[idx].lifelines?.seeBest || 0) <= 0) return { reason: 'unavailable' };
         const teams = latest.teams.map((t, i) =>
@@ -1455,15 +1599,29 @@ export function initPerfectCharacterModule(ctx) {
         );
         return { patch: { teams }, meta: { ok: true } };
       });
-      pLocal.seeBestHint = { round, cardId: card.id, statKey: bestKey };
-      playTone(760, 0.12, 'triangle', 0.12);
-      renderPerfectArena(local.roomData);
+      if (!res?.applied) {
+        pLocal.seeBestHint = null;
+        if (local.roomData) renderPerfectArena(local.roomData);
+      }
       return;
     }
 
     if (type === 'revealAll') {
       if (isRoundRolling(room, perf) || (myTeam.placedRounds || []).includes(round)) return;
       const expectedRound = round;
+      const optTeams = room.teams.map((tm, i) =>
+        i === myIdx
+          ? {
+              ...tm,
+              revealActive: true,
+              revealRound: expectedRound,
+              revealCardIndex: tm.activeCardIndex,
+              lifelines: { ...tm.lifelines, revealAll: 0 },
+            }
+          : tm
+      );
+      renderPerfectArena({ ...room, teams: optTeams }, true);
+      playTone(700, 0.14, 'triangle', 0.12);
       const res = await mutateRoom(local.roomId, (latest) => {
         const lp = latest.auction?.perfect;
         if (!lp || lp.round !== expectedRound || lp.phase === 'SHOWDOWN') return { reason: 'stale' };
@@ -1485,41 +1643,48 @@ export function initPerfectCharacterModule(ctx) {
         return { patch: { teams }, meta: { ok: true } };
       });
       if (res.applied) {
-        playTone(700, 0.14, 'triangle', 0.12);
         showToast('Revealed all stats for your current rolled character!', 'success');
+      } else if (local.roomData) {
+        renderPerfectArena(local.roomData);
       }
       return;
     }
 
     if (type === 'reroll') {
       const expectedRound = round;
-      const res = await mutateRoom(local.roomId, (latest) => {
-        if (latest.auction?.perfect?.round !== expectedRound) return { reason: 'stale' };
-        const idx = latest.teams.findIndex(t => t.captainUid === user.uid);
-        if (idx === -1) return { reason: 'not_player' };
-        const t = latest.teams[idx];
-        if ((t.lifelines?.reroll || 0) <= 0 || (t.placedRounds || []).includes(expectedRound)) return { reason: 'unavailable' };
-        const rerollPoolIdx = (idx === 0 ? 10 : 15) + (expectedRound - 1);
-        if (!latest.pool?.[rerollPoolIdx]) return { reason: 'missing_reroll' };
-        const teams = latest.teams.map((tm, i) =>
-          i === idx
-            ? {
-                ...tm,
-                activeCardIndex: rerollPoolIdx,
-                revealActive: false,
-                revealRound: null,
-                revealCardIndex: null,
-                lifelines: { ...tm.lifelines, reroll: 0 },
-              }
-            : tm
-        );
-        return { patch: { teams }, meta: { ok: true } };
-      });
-      if (res.applied) {
-        pLocal.seeBestHint = null;
-        pLocal.stealMode = false;
-        pLocal.stealTargetKey = null;
-        showToast('Rerolled your character!', 'info');
+      setBtnBusy('lifelineRerollBtn', true, 'Rerolling...');
+      try {
+        const res = await mutateRoom(local.roomId, (latest) => {
+          if (latest.auction?.perfect?.round !== expectedRound) return { reason: 'stale' };
+          const idx = latest.teams.findIndex(t => t.captainUid === user.uid);
+          if (idx === -1) return { reason: 'not_player' };
+          const t = latest.teams[idx];
+          if ((t.lifelines?.reroll || 0) <= 0 || (t.placedRounds || []).includes(expectedRound)) return { reason: 'unavailable' };
+          const rerollPoolIdx = (idx === 0 ? 10 : 15) + (expectedRound - 1);
+          if (!latest.pool?.[rerollPoolIdx]) return { reason: 'missing_reroll' };
+          const teams = latest.teams.map((tm, i) =>
+            i === idx
+              ? {
+                  ...tm,
+                  activeCardIndex: rerollPoolIdx,
+                  revealActive: false,
+                  revealRound: null,
+                  revealCardIndex: null,
+                  lifelines: { ...tm.lifelines, reroll: 0 },
+                }
+              : tm
+          );
+          return { patch: { teams }, meta: { ok: true } };
+        });
+        if (res.applied) {
+          pLocal.seeBestHint = null;
+          pLocal.stealMode = false;
+          pLocal.stealTargetKey = null;
+          showToast('Rerolled your character!', 'info');
+        }
+      } finally {
+        setBtnBusy('lifelineRerollBtn', false);
+        if (local.roomData) renderPerfectArena(local.roomData);
       }
     }
   };
@@ -1553,6 +1718,34 @@ export function initPerfectCharacterModule(ctx) {
     pLocal.stealMode = false;
     pLocal.stealTargetKey = null;
     triggerTapFeedback();
+
+    const myIdxSnap = (room.teams || []).findIndex(t => t.captainUid === user.uid);
+    const oppIdxSnap = myIdxSnap === 0 ? 1 : 0;
+    const myTeamSnap = myIdxSnap >= 0 ? room.teams[myIdxSnap] : null;
+    const oppTeamSnap = oppIdxSnap >= 0 ? room.teams[oppIdxSnap] : null;
+    if (myTeamSnap && oppTeamSnap && !myTeamSnap.slots?.[targetMyKey] && oppTeamSnap.slots?.[oppStatKey]) {
+      const stolenCardSnap = oppTeamSnap.slots[oppStatKey].char;
+      const myCurrentCardSnap = room.pool?.[myTeamSnap.activeCardIndex];
+      if (stolenCardSnap && myCurrentCardSnap) {
+        pLocal.seeBestHint = null;
+        const optimisticTeams = room.teams.map((t, idx) => {
+          if (idx === myIdxSnap) {
+            return {
+              ...t,
+              revealActive: false,
+              slots: { ...t.slots, [targetMyKey]: { char: stolenCardSnap, round: expectedRound, stolen: true } },
+              placedRounds: [...(t.placedRounds || []), expectedRound],
+              lifelines: { ...t.lifelines, steal: 0 },
+            };
+          }
+          return {
+            ...t,
+            slots: { ...t.slots, [oppStatKey]: { char: myCurrentCardSnap, round: oppTeamSnap.slots[oppStatKey].round, stolen: false } },
+          };
+        });
+        renderPerfectArena({ ...room, teams: optimisticTeams }, true);
+      }
+    }
 
     try {
       const res = await mutateRoom(local.roomId, (latest) => {
@@ -1597,6 +1790,8 @@ export function initPerfectCharacterModule(ctx) {
         pLocal.seeBestHint = null;
         showToast(`Stole opponent's character into your ${targetMyKey.toUpperCase()} slot!`, 'success');
         if (local.roomData) renderPerfectArena(local.roomData);
+      } else if (local.roomData) {
+        renderPerfectArena(local.roomData);
       }
     } catch (err) {
       console.error('[VW] Execute steal error:', err);
@@ -1660,7 +1855,8 @@ export function initPerfectCharacterModule(ctx) {
 
   async function autoResolvePerfectRoundTimeout(room, resolveAll = false) {
     const perf = room.auction?.perfect;
-    if (!perf || perf.phase === 'SHOWDOWN') return;
+    if (!perf || perf.phase === 'SHOWDOWN' || pLocal.resolvingTimeout) return;
+    pLocal.resolvingTimeout = true;
     const round = perf.round;
     const uid = getCurrentUser()?.uid;
     try {
@@ -1687,11 +1883,17 @@ export function initPerfectCharacterModule(ctx) {
             placedRounds: [...(t.placedRounds || []), round],
           };
         });
-        if (!changed) return { reason: 'nothing_to_resolve' };
+        if (!changed) {
+          const allAlreadyPlaced = updatedTeams.length >= 2 && updatedTeams.every(t => (t.placedRounds || []).includes(round));
+          if (!allAlreadyPlaced) return { reason: 'nothing_to_resolve' };
+          return applyRoundProgression(latest, updatedTeams, round);
+        }
         return applyRoundProgression(latest, updatedTeams, round);
       });
     } catch (err) {
       console.error('[VW] Auto-resolve timeout error:', err);
+    } finally {
+      pLocal.resolvingTimeout = false;
     }
   }
 
@@ -1756,8 +1958,12 @@ export function initPerfectCharacterModule(ctx) {
     const clash = computePerfectClashScore(p1.slots, p2.slots);
     savePerfectMatchToHistory(room, clash);
 
-    document.getElementById('perfectVerdictP1Name').textContent = p1.captainName || 'Player 1';
-    document.getElementById('perfectVerdictP2Name').textContent = p2.captainName || 'Player 2';
+    const p1StatusBadge = renderPresenceBadge(getPresenceStatus(room, p1.captainUid, p1));
+    const p2StatusBadge = renderPresenceBadge(getPresenceStatus(room, p2.captainUid, p2));
+    const p1NameEl = document.getElementById('perfectVerdictP1Name');
+    const p2NameEl = document.getElementById('perfectVerdictP2Name');
+    if (p1NameEl) p1NameEl.innerHTML = `${escapeHtml(p1.captainName || 'Player 1')}${p1StatusBadge ? ` ${p1StatusBadge}` : ''}`;
+    if (p2NameEl) p2NameEl.innerHTML = `${escapeHtml(p2.captainName || 'Player 2')}${p2StatusBadge ? ` ${p2StatusBadge}` : ''}`;
     renderPerfectRadarChart(p1.slots, p2.slots);
 
     const host = isHost();
@@ -1894,6 +2100,7 @@ export function initPerfectCharacterModule(ctx) {
     renderPerfectArena,
     renderPerfectVerdict,
     renderPerfectMatchHistory,
+    refreshPerfectPresence,
     resetPerfectClientState,
     autoResolvePerfectRoundTimeout,
   };

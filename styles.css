@@ -23,6 +23,12 @@ button {
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
+  transition: transform 0.055s ease, filter 0.06s ease, background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease, box-shadow 0.1s ease;
+}
+button:active:not(:disabled),
+[role="button"]:active:not([aria-disabled="true"]) {
+  transform: scale(0.978) translateY(1px);
+  filter: brightness(1.06);
 }
 body {
   font-family: 'Inter', sans-serif;

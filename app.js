@@ -174,7 +174,9 @@ function subscribeToRoom(roomId, initialRoom = null) {
   }
   local.roomId = roomId;
   safeStorageSet('session', 'vw_active_room', roomId);
+  saveRecentRoomBookmark(roomId);
   ensureRoomBackGuard(roomId);
+  startRoomPresenceLoop();
 
   if (useFirebase && db && fbSdk) {
     if (initialRoom) handleRoomSnapshot(initialRoom);
@@ -1248,6 +1250,12 @@ const local = {
   lastRenderedChatSig: '',
   pendingJoinScrollRoomId: null,
   selectedGameMode: null,
+  heartbeatInterval: null,
+  presenceCheckInterval: null,
+  heartbeatInFlight: false,
+  lastHeartbeatSentAt: 0,
+  presenceRoomId: null,
+  playerSeenMap: new Map(),
 };
 
 function triggerTapFeedback() {
@@ -1424,8 +1432,43 @@ window.copyRoomCode = () => {
 // -------------------------------------------------------------------------
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const ROOM_CODE_TTL_MS = 60 * 60 * 1000;
+const RECENT_ROOM_TTL_MS = 30 * 60 * 1000;
+const PRESENCE_HEARTBEAT_MS = 8000;
+const PRESENCE_OFFLINE_THRESHOLD_MS = 18000;
 const PLAYER_PROFILE_KEY = 'vw_player_profile_v1';
 const MATCH_HISTORY_KEY = 'vw_match_history_v1';
+const RECENT_ROOM_KEY = 'vw_recent_room_v1';
+
+function saveRecentRoomBookmark(roomId) {
+  if (!roomId || !currentUser?.uid) return;
+  try {
+    safeStorageSet('local', RECENT_ROOM_KEY, JSON.stringify({
+      roomId,
+      uid: currentUser.uid,
+      savedAt: Date.now(),
+    }));
+  } catch (_) {}
+}
+
+function clearRecentRoomBookmark() {
+  safeStorageRemove('local', RECENT_ROOM_KEY);
+}
+
+function loadRecentRoomBookmark() {
+  try {
+    const raw = safeStorageGet('local', RECENT_ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.roomId || !parsed.savedAt) return null;
+    if ((Date.now() - Number(parsed.savedAt)) > RECENT_ROOM_TTL_MS) {
+      clearRecentRoomBookmark();
+      return null;
+    }
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
 
 function isRoomExpired(room, now = Date.now()) {
   if (!room || room.status !== 'CLOSED') return false;
@@ -1815,7 +1858,7 @@ window.confirmCreateRoom = async () => {
       status: 'LOBBY',
       createdAt: Date.now(),
       rules,
-      players: [{ uid: currentUser.uid, name: local.playerName }],
+      players: [{ uid: currentUser.uid, name: local.playerName, hbSeq: 1, lastSeenAt: Date.now(), isOnline: true, leftRoom: false }],
       teams,
       pool: [],
       auction: {
@@ -1887,16 +1930,21 @@ window.handleJoinRoom = async () => {
     }
 
     document.getElementById('roomClosedBanner')?.classList.add('hidden');
-    const players = [...(room.players || [])];
-    if (!players.some(p => p.uid === currentUser.uid)) {
-      players.push({ uid: currentUser.uid, name: local.playerName });
-    }
+    const nowMs = Date.now();
+    const existingPlayers = (room.players || []).filter(p => p && p.uid);
+    const existingMine = existingPlayers.find(p => p.uid === currentUser.uid);
+    const players = existingMine
+      ? existingPlayers.map(p => p.uid === currentUser.uid
+        ? { ...p, name: local.playerName, hbSeq: (Number(p.hbSeq) || 0) + 1, lastSeenAt: nowMs, isOnline: true, leftRoom: false }
+        : p)
+      : [...existingPlayers, { uid: currentUser.uid, name: local.playerName, hbSeq: 1, lastSeenAt: nowMs, isOnline: true, leftRoom: false }];
+    const nextLogs = mergeRoomLogs(room.logs, [{ text: `🎟️ ${local.playerName} joined the lobby`, type: 'info', time: nowTime() }]);
     await patchRoom(code, {
       players,
-      logs: mergeRoomLogs(room.logs, [{ text: `🎟️ ${local.playerName} joined the lobby`, type: 'info', time: nowTime() }]),
+      logs: nextLogs,
     });
     local.pendingJoinScrollRoomId = code;
-    subscribeToRoom(code);
+    subscribeToRoom(code, { ...room, players, logs: nextLogs });
   } catch (err) {
     console.error('Join room error:', err);
     showJoinError('Failed to join room. Check connection and try again.');
@@ -1941,12 +1989,14 @@ function showRoomClosedNotice(room) {
 function cleanupRoomSession() {
   clearAIHostLobbyCountdown();
   stopAllAuctionTimers();
+  stopRoomPresenceLoop();
   perfectModule.resetPerfectClientState();
   if (roomUnsubscribe) {
     roomUnsubscribe();
     roomUnsubscribe = null;
   }
   safeStorageRemove('session', 'vw_active_room');
+  clearRecentRoomBookmark();
   local.roomId = null;
   local.roomData = null;
   local.lastRevealedSerial = null;
@@ -1962,6 +2012,9 @@ function cleanupRoomSession() {
   local.chatBaselineRoomId = null;
   local.lastRenderedChatSig = '';
   local.pendingJoinScrollRoomId = null;
+  local.presenceRoomId = null;
+  local.playerSeenMap = new Map();
+  local.lastHeartbeatSentAt = 0;
   closeRoomExitModal();
   closeSkipToEndModal();
   clearJoinErrors();
@@ -2058,11 +2111,24 @@ async function leaveRoomAsPlayer(roomId) {
     }
 
     const isPerfectMode = room.rules?.gameMode === 'perfect_character';
-    const updatedPlayers = (room.players || []).filter(p => p.uid !== currentUser.uid);
+    const isInLobby = room.status === 'LOBBY';
+    const leaverName = local.playerName || 'Player';
+    const leftAt = Date.now();
+    const rawPlayers = room.players || [];
+    const hasEntry = rawPlayers.some(p => p && p.uid === currentUser.uid);
+    const updatedPlayers = isInLobby
+      ? rawPlayers.filter(p => p.uid !== currentUser.uid)
+      : [
+          ...rawPlayers.map(p => (p && p.uid === currentUser.uid)
+            ? { ...p, leftRoom: true, isOnline: false, leftAt }
+            : p),
+          ...(hasEntry ? [] : [{ uid: currentUser.uid, name: leaverName, leftRoom: true, isOnline: false, leftAt }]),
+        ];
+
     const updatedTeams = (room.teams || []).map(t => {
       if (t.captainUid !== currentUser.uid) return t;
-      if (room.status === 'LOBBY') {
-        return { ...t, captainUid: null, captainName: null, isAI: false, leftMidDuel: false, leftAtVerdict: false };
+      if (isInLobby) {
+        return { ...t, captainUid: null, captainName: null, isAI: false, leftRoom: false, leftMidDuel: false, leftAtVerdict: false };
       }
       if (room.status === 'AUCTION') {
         // Hand team over to AI so match continues uninterrupted for remaining players
@@ -2070,14 +2136,21 @@ async function leaveRoomAsPlayer(roomId) {
           ...t,
           captainUid: null,
           isAI: true,
+          leftRoom: true,
+          leftByUid: currentUser.uid,
           ...(isPerfectMode ? { leftMidDuel: true } : {}),
-          captainName: `${t.captainName || local.playerName || t.name} (Auto)`,
+          captainName: t.captainName || leaverName || t.name,
         };
       }
-      return { ...t, captainUid: null, ...(isPerfectMode ? { leftAtVerdict: true } : {}) };
+      return {
+        ...t,
+        captainUid: null,
+        leftRoom: true,
+        leftByUid: currentUser.uid,
+        ...(isPerfectMode ? { leftAtVerdict: true } : {}),
+      };
     });
 
-    const leaverName = local.playerName || 'Player';
     return {
       patch: {
         players: updatedPlayers,
@@ -2168,6 +2241,173 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+function observeRoomPresence(room) {
+  if (!room || !room.roomId) return;
+  if (local.presenceRoomId !== room.roomId) {
+    local.presenceRoomId = room.roomId;
+    local.playerSeenMap = new Map();
+  }
+  const now = Date.now();
+  const activeUids = new Set();
+  for (const p of (room.players || [])) {
+    if (!p || !p.uid) continue;
+    activeUids.add(p.uid);
+    if (p.leftRoom) {
+      local.playerSeenMap.delete(p.uid);
+      continue;
+    }
+    const seq = Number(p.hbSeq) || 0;
+    const remoteTs = Number(p.lastSeenAt) || 0;
+    const prev = local.playerSeenMap.get(p.uid);
+    if (!prev) {
+      local.playerSeenMap.set(p.uid, {
+        hbSeq: seq,
+        lastSeenAt: remoteTs,
+        observedAt: p.isOnline === false ? 0 : now,
+      });
+    } else if (seq !== prev.hbSeq || remoteTs !== prev.lastSeenAt || (p.isOnline !== false && prev.observedAt === 0)) {
+      local.playerSeenMap.set(p.uid, {
+        hbSeq: seq,
+        lastSeenAt: remoteTs,
+        observedAt: p.isOnline === false ? 0 : now,
+      });
+    }
+  }
+  for (const uid of local.playerSeenMap.keys()) {
+    if (!activeUids.has(uid)) local.playerSeenMap.delete(uid);
+  }
+}
+
+function getParticipantPresenceStatus(room, uid, team = null) {
+  if (team?.leftRoom || team?.leftMidDuel || team?.leftAtVerdict) return 'left';
+  const player = uid ? (room?.players || []).find(p => p && p.uid === uid) : null;
+  if (player?.leftRoom) return 'left';
+  if (!uid && team?.isAI) return 'ai';
+  if (!uid) return 'open';
+  if (currentUser?.uid && uid === currentUser.uid) {
+    return (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'online';
+  }
+  if (!player) return 'left';
+  if (player.isOnline === false) return 'offline';
+  const obs = local.playerSeenMap.get(uid);
+  if (obs) {
+    if (obs.observedAt === 0) return 'offline';
+    if ((Date.now() - obs.observedAt) >= PRESENCE_OFFLINE_THRESHOLD_MS) return 'offline';
+  }
+  return 'online';
+}
+
+function renderPresenceBadgeHTML(status) {
+  if (status === 'offline') {
+    return '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/45 shrink-0">OFFLINE</span>';
+  }
+  if (status === 'left') {
+    return '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/45 shrink-0">LEFT ROOM</span>';
+  }
+  return '';
+}
+
+async function sendPresenceHeartbeat(force = false) {
+  if (!local.roomId || !local.roomData || local.roomData.status === 'CLOSED' || local.exitInFlight || local.heartbeatInFlight) {
+    return;
+  }
+  if (!currentUser?.uid) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  const now = Date.now();
+  const curPlayers = local.roomData.players || [];
+  const existingMine = curPlayers.find(p => p && p.uid === currentUser.uid);
+  if (existingMine?.leftRoom) return;
+  if (!force && existingMine && existingMine.isOnline !== false && local.lastHeartbeatSentAt && (now - local.lastHeartbeatSentAt) < (PRESENCE_HEARTBEAT_MS - 500)) {
+    return;
+  }
+
+  local.heartbeatInFlight = true;
+  try {
+    const res = await mutateRoom(local.roomId, (latest) => {
+      if (!latest || latest.status === 'CLOSED') return { reason: 'closed' };
+      const list = (latest.players || []).filter(p => p && p.uid);
+      const mine = list.find(p => p.uid === currentUser.uid);
+      if (mine?.leftRoom) return { reason: 'already_left' };
+      const name = local.playerName || mine?.name || 'Player';
+      const ts = Date.now();
+      const updatedPlayers = mine
+        ? list.map(p => p.uid === currentUser.uid
+          ? { ...p, name, hbSeq: (Number(p.hbSeq) || 0) + 1, lastSeenAt: ts, isOnline: true, leftRoom: false }
+          : p)
+        : [...list, { uid: currentUser.uid, name, hbSeq: 1, lastSeenAt: ts, isOnline: true, leftRoom: false }];
+      return {
+        patch: { players: updatedPlayers },
+        meta: { ok: true },
+      };
+    });
+    if (res?.applied) {
+      local.lastHeartbeatSentAt = Date.now();
+    }
+  } catch (_) {
+    // Silent retry on next heartbeat tick
+  } finally {
+    local.heartbeatInFlight = false;
+  }
+}
+
+function refreshActivePresenceUI() {
+  const room = local.roomData;
+  if (!room || room.status === 'CLOSED') return;
+  const isPerfectMode = room.rules?.gameMode === 'perfect_character';
+  if (isPerfectMode) {
+    if (room.status === 'LOBBY') {
+      perfectModule.renderPerfectLobby(room);
+    } else if (room.status === 'AUCTION' && room.auction?.perfect?.phase !== 'SHOWDOWN') {
+      perfectModule.refreshPerfectPresence?.(room);
+    } else {
+      perfectModule.renderPerfectVerdict(room);
+    }
+    return;
+  }
+  if (room.status === 'LOBBY') {
+    renderLobby(room);
+  } else if (room.status === 'AUCTION' && room.auction?.phase !== 'VERDICT_READY') {
+    renderAuctionPresenceAlerts(room);
+    renderAuctionTeamsPanel(room);
+  } else if (room.status === 'VERDICT' || room.auction?.phase === 'VERDICT_READY') {
+    renderVerdict(room);
+  }
+}
+
+function startRoomPresenceLoop() {
+  stopRoomPresenceLoop();
+  local.heartbeatInterval = setInterval(() => {
+    if (!local.roomId || !local.roomData || local.roomData.status === 'CLOSED') {
+      stopRoomPresenceLoop();
+      return;
+    }
+    if (document.visibilityState !== 'hidden') {
+      sendPresenceHeartbeat(false);
+    }
+  }, PRESENCE_HEARTBEAT_MS);
+  local.presenceCheckInterval = setInterval(() => {
+    if (!local.roomId || !local.roomData || local.roomData.status === 'CLOSED') {
+      stopRoomPresenceLoop();
+      return;
+    }
+    refreshActivePresenceUI();
+  }, 3000);
+  setTimeout(() => {
+    sendPresenceHeartbeat(true);
+  }, 250);
+}
+
+function stopRoomPresenceLoop() {
+  if (local.heartbeatInterval) {
+    clearInterval(local.heartbeatInterval);
+    local.heartbeatInterval = null;
+  }
+  if (local.presenceCheckInterval) {
+    clearInterval(local.presenceCheckInterval);
+    local.presenceCheckInterval = null;
+  }
+}
+
 // -------------------------------------------------------------------------
 // 7. MASTER ROOM SNAPSHOT ROUTER
 // -------------------------------------------------------------------------
@@ -2183,6 +2423,7 @@ function handleRoomSnapshot(room) {
   }
 
   local.roomData = room;
+  observeRoomPresence(room);
 
   // Update Header Room Pill
   document.getElementById('headerRoomCode').textContent = room.roomId;
@@ -2232,6 +2473,7 @@ function handleRoomSnapshot(room) {
   // Preload selected universe portraits in background
   preloadUniversePortraits(univ.id);
 
+  const auctionDoneByGuest = room.status === 'AUCTION' && room.auction?.phase === 'VERDICT_READY';
   if (room.status === 'LOBBY') {
     stopAllAuctionTimers();
     if (viewingCredits) {
@@ -2240,7 +2482,7 @@ function handleRoomSnapshot(room) {
       showScreen('lobbyScreen');
     }
     renderLobby(room);
-  } else if (room.status === 'AUCTION') {
+  } else if (room.status === 'AUCTION' && !auctionDoneByGuest) {
     clearAIHostLobbyCountdown();
     if (viewingCredits) {
       local.returnScreen = 'auctionScreen';
@@ -2248,7 +2490,7 @@ function handleRoomSnapshot(room) {
       showScreen('auctionScreen');
     }
     renderAuction(room);
-  } else if (room.status === 'VERDICT') {
+  } else if (room.status === 'VERDICT' || auctionDoneByGuest) {
     clearAIHostLobbyCountdown();
     stopAllAuctionTimers();
     if (viewingCredits) {
@@ -2478,7 +2720,8 @@ function renderLobby(room) {
     if (captainsHeading) captainsHeading.textContent = 'TEAM CAPTAINS';
   }
 
-  document.getElementById('lobbyPlayersCount').textContent = `${room.players.length} Player${room.players.length === 1 ? '' : 's'} in Lobby`;
+  const activePlayersCount = (room.players || []).filter(p => !p?.leftRoom).length;
+  document.getElementById('lobbyPlayersCount').textContent = `${activePlayersCount} Player${activePlayersCount === 1 ? '' : 's'} in Lobby`;
 
   renderUniverseAndRules(rules, host);
 
@@ -2496,10 +2739,13 @@ function renderLobby(room) {
     const isMine = t.captainUid === currentUser.uid;
     const claimedByHuman = Boolean(t.captainUid);
     const isAI = !claimedByHuman && Boolean(t.isAI);
+    const presenceBadge = (claimedByHuman && typeof renderPresenceBadgeHTML === 'function' && typeof getParticipantPresenceStatus === 'function')
+      ? renderPresenceBadgeHTML(getParticipantPresenceStatus(room, t.captainUid, t))
+      : '';
 
     let captainLabelHtml = '';
     if (claimedByHuman) {
-      captainLabelHtml = `Captain: <span class="text-zinc-100">${escapeHtml(t.captainName)}</span>`;
+      captainLabelHtml = `Captain: <span class="text-zinc-100">${escapeHtml(t.captainName)}</span> ${presenceBadge}`;
     } else if (isAI) {
       captainLabelHtml = `Captain: <span class="text-violet-300">${escapeHtml(t.captainName || `AI Bot ${idx + 1}`)}</span> <span class="ml-1 px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-violet-500/15 text-violet-300 border border-violet-400/35">AI Bot</span>`;
     } else {
@@ -2923,9 +3169,11 @@ function renderAuction(room) {
 
       // Highest Bid & Leader
       const leaderTeam = hasBid ? room.teams.find(t => t.id === auction.highestBidderId) : null;
+      const leaderPresence = leaderTeam ? getParticipantPresenceStatus(room, leaderTeam.captainUid, leaderTeam) : 'online';
+      const leaderStatusSuffix = leaderPresence === 'offline' ? ' • OFFLINE' : (leaderPresence === 'left' ? ' • LEFT ROOM' : '');
       document.getElementById('currentBidAmount').textContent = hasBid ? formatRupees(auction.currentBidHalf) : 'OPENING';
       document.getElementById('currentLeaderText').textContent = leaderTeam
-        ? `${leaderTeam.name} (${leaderTeam.captainName})`
+        ? `${leaderTeam.name} (${leaderTeam.captainName}${leaderStatusSuffix})`
         : (isHiddenBlind
           ? `Starts at ${formatRupees(rules.bidStepHalf)} • Revealed when sold!`
           : `Starts at ${formatRupees(rules.bidStepHalf)}`);
@@ -2969,60 +3217,9 @@ function renderAuction(room) {
     }
   }
 
-  // Render Live Squads & Budgets Sidebar / Squads Tab
-  const totalDrafted = room.teams.reduce((sum, t) => sum + (t.roster ? t.roster.length : 0), 0);
-  const totalTarget = room.teams.length * rules.squadSize;
-  const draftedLabel = `${totalDrafted}/${totalTarget}`;
-  const draftedSummaryEl = document.getElementById('squadsDraftedSummary');
-  if (draftedSummaryEl) draftedSummaryEl.textContent = `${draftedLabel} Drafted`;
-
-  const teamsContainer = document.getElementById('arenaTeamsContainer');
-  teamsContainer.innerHTML = room.teams.map((t, idx) => {
-    const color = TEAM_COLORS[idx % TEAM_COLORS.length];
-    const isMine = t.captainUid === currentUser.uid;
-    const isLeader = auction.highestBidderId === t.id && auction.phase === 'BIDDING';
-    const hasPassed = auction.phase === 'BIDDING' && (auction.passedTeamIds || []).includes(t.id);
-    const rosterHTML = t.roster.map(entry => `
-      <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg vw-surface-inset">
-        <div class="flex items-center gap-2 min-w-0">
-          ${renderCharacterAvatarHTML(entry.char, 'w-7 h-7', 'text-[10px]')}
-          <span class="text-xs font-semibold text-zinc-200 truncate">${escapeHtml(entry.char.name)}</span>
-        </div>
-        <span class="font-mono text-[11px] font-bold text-emerald-400 shrink-0">${formatRupees(entry.priceHalf)}</span>
-      </div>
-    `).join('');
-
-    const emptySlots = Math.max(0, rules.squadSize - t.roster.length);
-    const emptyHTML = Array.from({ length: emptySlots }).map(() => `
-      <div class="py-1.5 px-2.5 rounded-lg border border-dashed border-white/[0.08] font-mono text-[10px] uppercase tracking-wider text-zinc-600 text-center">
-        Empty Slot
-      </div>
-    `).join('');
-
-    return `
-      <div class="vw-surface rounded-xl p-4 border ${isLeader ? 'border-emerald-400/75 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : (isMine ? color.border : 'border-white/[0.08]')} space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="px-2 py-0.5 rounded font-mono text-[10px] font-extrabold ${color.badge}">${escapeHtml(t.name)}</span>
-              <span class="text-xs font-bold text-zinc-100 truncate">${escapeHtml(t.captainName)}</span>
-              ${isMine ? '<span class="font-mono text-[9px] font-bold uppercase text-cyan-400">(YOU)</span>' : ''}
-              ${isLeader ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-emerald-400/15 text-emerald-300 border border-emerald-400/35">Leading</span>' : ''}
-              ${hasPassed ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-white/[0.05] text-zinc-400 border border-white/[0.08]">Passed</span>' : ''}
-            </div>
-          </div>
-          <div class="text-right shrink-0">
-            <p class="font-mono text-base font-extrabold text-emerald-400 leading-none">${formatRupees(t.budgetHalf)}</p>
-            <p class="text-[10px] font-mono text-zinc-400 mt-1">${t.roster.length}/${rules.squadSize} Drafted</p>
-          </div>
-        </div>
-        <div class="space-y-1.5">
-          ${rosterHTML}
-          ${emptyHTML}
-        </div>
-      </div>
-    `;
-  }).join('');
+  // Render Presence Alerts & Live Squads/Budgets Sidebar / Squads Tab
+  renderAuctionPresenceAlerts(room);
+  renderAuctionTeamsPanel(room);
 
   // Render Activity Feed (exclude chat entries so bidding feed stays clean)
   const feed = document.getElementById('auctionActivityFeed');
@@ -3049,6 +3246,124 @@ function renderAuction(room) {
   } else {
     clearScheduledAIBid();
   }
+}
+
+function renderAuctionPresenceAlerts(room) {
+  const bar = document.getElementById('arenaPresenceAlerts');
+  if (!bar || !room) return;
+  const alerts = [];
+  const seenKeys = new Set();
+
+  for (const t of (room.teams || [])) {
+    if (t.isAI && !t.leftRoom) continue;
+    const status = getParticipantPresenceStatus(room, t.captainUid, t);
+    if (status !== 'offline' && status !== 'left') continue;
+    const key = t.captainUid || t.leftByUid || `team_${t.id}`;
+    seenKeys.add(key);
+    alerts.push({
+      name: t.captainName || t.name,
+      role: t.captainUid && t.captainUid === room.hostUid ? 'Host' : t.name,
+      status,
+    });
+  }
+
+  for (const p of (room.players || [])) {
+    if (!p || !p.uid || seenKeys.has(p.uid)) continue;
+    const status = getParticipantPresenceStatus(room, p.uid);
+    if (status !== 'offline' && status !== 'left') continue;
+    seenKeys.add(p.uid);
+    alerts.push({
+      name: p.name || 'Player',
+      role: p.uid === room.hostUid ? 'Host' : 'Player',
+      status,
+    });
+  }
+
+  if (!alerts.length) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+
+  bar.classList.remove('hidden');
+  bar.innerHTML = `
+    <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300 shrink-0">Live Status:</span>
+    ${alerts.map(a => `
+      <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#11151E] border border-white/[0.1]">
+        <span class="font-semibold text-zinc-100">${escapeHtml(a.name)}</span>
+        <span class="text-[10px] text-zinc-400">(${escapeHtml(a.role)})</span>
+        ${renderPresenceBadgeHTML(a.status)}
+      </span>
+    `).join('')}
+    <span class="text-[11px] text-zinc-400 ml-auto">Auction continues automatically</span>
+  `;
+}
+
+function renderAuctionTeamsPanel(room) {
+  if (!room || !room.rules || !room.auction) return;
+  const rules = room.rules;
+  const auction = room.auction;
+  const totalDrafted = room.teams.reduce((sum, t) => sum + (t.roster ? t.roster.length : 0), 0);
+  const totalTarget = room.teams.length * rules.squadSize;
+  const draftedLabel = `${totalDrafted}/${totalTarget}`;
+  const draftedSummaryEl = document.getElementById('squadsDraftedSummary');
+  if (draftedSummaryEl) draftedSummaryEl.textContent = `${draftedLabel} Drafted`;
+
+  const teamsContainer = document.getElementById('arenaTeamsContainer');
+  if (!teamsContainer) return;
+  teamsContainer.innerHTML = room.teams.map((t, idx) => {
+    const color = TEAM_COLORS[idx % TEAM_COLORS.length];
+    const isMine = t.captainUid === currentUser.uid;
+    const isLeader = auction.highestBidderId === t.id && auction.phase === 'BIDDING';
+    const hasPassed = auction.phase === 'BIDDING' && (auction.passedTeamIds || []).includes(t.id);
+    const presenceStatus = getParticipantPresenceStatus(room, t.captainUid, t);
+    const presenceBadge = renderPresenceBadgeHTML(presenceStatus);
+    const aiBadge = t.isAI
+      ? `<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-violet-500/15 text-violet-300 border border-violet-400/35 shrink-0">${t.leftRoom ? 'Auto AI' : 'AI Bot'}</span>`
+      : '';
+    const rosterHTML = t.roster.map(entry => `
+      <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg vw-surface-inset">
+        <div class="flex items-center gap-2 min-w-0">
+          ${renderCharacterAvatarHTML(entry.char, 'w-7 h-7', 'text-[10px]')}
+          <span class="text-xs font-semibold text-zinc-200 truncate">${escapeHtml(entry.char.name)}</span>
+        </div>
+        <span class="font-mono text-[11px] font-bold text-emerald-400 shrink-0">${formatRupees(entry.priceHalf)}</span>
+      </div>
+    `).join('');
+
+    const emptySlots = Math.max(0, rules.squadSize - t.roster.length);
+    const emptyHTML = Array.from({ length: emptySlots }).map(() => `
+      <div class="py-1.5 px-2.5 rounded-lg border border-dashed border-white/[0.08] font-mono text-[10px] uppercase tracking-wider text-zinc-600 text-center">
+        Empty Slot
+      </div>
+    `).join('');
+
+    return `
+      <div class="vw-surface rounded-xl p-4 border ${isLeader ? 'border-emerald-400/75 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : (isMine ? color.border : 'border-white/[0.08]')} space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded font-mono text-[10px] font-extrabold ${color.badge}">${escapeHtml(t.name)}</span>
+              <span class="text-xs font-bold text-zinc-100 truncate">${escapeHtml(t.captainName)}</span>
+              ${isMine ? '<span class="font-mono text-[9px] font-bold uppercase text-cyan-400">(YOU)</span>' : ''}
+              ${aiBadge}
+              ${presenceBadge}
+              ${isLeader ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-emerald-400/15 text-emerald-300 border border-emerald-400/35">Leading</span>' : ''}
+              ${hasPassed ? '<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-white/[0.05] text-zinc-400 border border-white/[0.08]">Passed</span>' : ''}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-mono text-base font-extrabold text-emerald-400 leading-none">${formatRupees(t.budgetHalf)}</p>
+            <p class="text-[10px] font-mono text-zinc-400 mt-1">${t.roster.length}/${rules.squadSize} Drafted</p>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          ${rosterHTML}
+          ${emptyHTML}
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function getChatEntryKey(entry) {
@@ -3110,7 +3425,7 @@ function updateAuctionTabLayout(room) {
   // Highlight active button in 4-option bottom bar
   document.querySelectorAll('.vw-auction-tab-btn').forEach(btn => {
     const isActive = btn.dataset.auctionTab === tab;
-    btn.className = `vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all ${
+    btn.className = `vw-auction-tab-btn relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl border text-xs font-bold transition-colors duration-75 ${
       isActive
         ? 'bg-cyan-400/15 text-cyan-200 border-cyan-400/45 shadow-[0_0_16px_rgba(34,211,238,0.12)]'
         : 'bg-transparent text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
@@ -3250,7 +3565,7 @@ function renderAuctionChatPanel(room, forceScroll = false) {
   if (!room) return;
   const onlinePill = document.getElementById('auctionChatOnlinePill');
   if (onlinePill) {
-    const playerCount = (room.players || []).length;
+    const playerCount = (room.players || []).filter(p => !p?.leftRoom).length;
     onlinePill.textContent = `${playerCount} Player${playerCount === 1 ? '' : 's'}`;
   }
 
@@ -3446,7 +3761,7 @@ function syncPhaseTimingAnchors(room) {
 
   if (auction.phase === 'RESULT') {
     const rawDelta = (auction.transitionEndsAt || 0) - local.phaseAnchorAt;
-    local.effectiveTransitionEndsAt = (rawDelta >= 0 && rawDelta <= 3500)
+    local.effectiveTransitionEndsAt = (auction.transitionEndsAt && rawDelta >= -60000 && rawDelta <= 3500)
       ? auction.transitionEndsAt
       : local.phaseAnchorAt + 2500;
 
@@ -3456,7 +3771,7 @@ function syncPhaseTimingAnchors(room) {
   } else if (auction.phase === 'BIDDING') {
     const maxLotMs = (room.rules?.timerSeconds || 10) * 1000;
     const rawDelta = (auction.timerEndsAt || 0) - local.phaseAnchorAt;
-    local.effectiveTimerEndsAt = (rawDelta >= 0 && rawDelta <= maxLotMs + 2000)
+    local.effectiveTimerEndsAt = (auction.timerEndsAt && rawDelta >= -60000 && rawDelta <= maxLotMs + 2000)
       ? auction.timerEndsAt
       : local.phaseAnchorAt + maxLotMs;
   }
@@ -3482,6 +3797,8 @@ function ensureAuctionWatchdog() {
       const targetEnd = local.effectiveTimerEndsAt || auction.timerEndsAt;
       if (canRunFailoverAction(room, targetEnd)) {
         window.hostResolveAuction().catch((err) => handleFailoverError(err, 'Watchdog resolve'));
+      } else if (!local.aiTimeout && (room.teams || []).some(t => t.isAI)) {
+        scheduleHostAIBid(room);
       }
     }
   }, 1000);
@@ -3792,6 +4109,10 @@ window.placeHumanBid = async (steps = 1) => {
   if (b2) b2.disabled = true;
   if (pBtn) pBtn.disabled = true;
   if (activeBtn) activeBtn.textContent = 'Bidding...';
+  const bidAmtEl = document.getElementById('currentBidAmount');
+  const leaderTextEl = document.getElementById('currentLeaderText');
+  if (bidAmtEl) bidAmtEl.textContent = formatRupees(desiredBidHalf);
+  if (leaderTextEl) leaderTextEl.textContent = `${myTeamSnap.name} (${myTeamSnap.captainName})`;
 
   try {
     const res = await mutateRoom(local.roomId, (room) => {
@@ -3865,7 +4186,7 @@ window.passCurrentLot = async () => {
   if (b2) b2.disabled = true;
   if (pBtn) {
     pBtn.disabled = true;
-    pBtn.textContent = 'Pass';
+    pBtn.textContent = 'Passing...';
   }
 
   try {
@@ -4217,10 +4538,27 @@ async function hostAdvanceToNextLot() {
           ...(fillResult ? fillResult.autoLogs : []),
         ]);
 
+        if (isRoomController(room)) {
+          return {
+            patch: {
+              status: 'VERDICT',
+              ...(fillResult ? { teams: fillResult.updatedTeams, pool: fillResult.updatedPool } : {}),
+              logs,
+            },
+            meta: { timerSeconds: room.rules.timerSeconds },
+          };
+        }
+
+        // Guest failover path: firestore.rules requires status to remain 'AUCTION' for non-host updates
         return {
           patch: {
-            status: 'VERDICT',
             ...(fillResult ? { teams: fillResult.updatedTeams, pool: fillResult.updatedPool } : {}),
+            auction: {
+              ...room.auction,
+              phase: 'VERDICT_READY',
+              isPaused: false,
+              transitionEndsAt: 0,
+            },
             logs,
           },
           meta: { timerSeconds: room.rules.timerSeconds },
@@ -4356,6 +4694,9 @@ window.confirmSkipToEnd = async () => {
 // 13. POST-DRAFT BATTLE VERDICT & ANALYTICS
 // -------------------------------------------------------------------------
 function renderVerdict(room) {
+  if (isHost() && room.status !== 'VERDICT') {
+    patchRoom(local.roomId, { status: 'VERDICT' }).catch(() => {});
+  }
   const scoredTeams = room.teams.map((t, idx) => {
     const totals = { str: 0, spd: 0, iq: 0, ver: 0, dur: 0 };
     let ovrSum = 0;
@@ -4442,6 +4783,10 @@ function renderVerdict(room) {
         `).join('')
       : `<p class="text-xs text-zinc-500 italic py-2">No characters drafted.</p>`;
 
+    const presenceBadge = renderPresenceBadgeHTML(getParticipantPresenceStatus(room, t.captainUid, t));
+    const aiBadge = t.isAI
+      ? `<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-violet-500/15 text-violet-300 border border-violet-400/35 shrink-0">${t.leftRoom ? 'Auto AI' : 'AI Bot'}</span>`
+      : '';
     return `
       <div class="vw-surface rounded-xl p-5 border ${rankIdx === 0 ? 'border-amber-400/55 shadow-[0_0_0_1px_rgba(245,158,11,0.18)]' : 'border-white/[0.08]'} space-y-3">
         <div class="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
@@ -4450,7 +4795,11 @@ function renderVerdict(room) {
         </div>
         <div>
           <span class="px-2 py-0.5 rounded font-mono text-[10px] font-extrabold ${color.badge}">${escapeHtml(t.name)}</span>
-          <h4 class="text-base font-bold text-zinc-50 mt-1.5">${escapeHtml(t.captainName)}</h4>
+          <div class="flex items-center gap-1.5 flex-wrap mt-1.5">
+            <h4 class="text-base font-bold text-zinc-50">${escapeHtml(t.captainName)}</h4>
+            ${aiBadge}
+            ${presenceBadge}
+          </div>
           <p class="font-mono text-[11px] text-zinc-400 mt-0.5">Spent ${formatRupees(t.spentHalf)} • Left ${formatRupees(t.budgetHalf)}</p>
         </div>
         <div class="space-y-1.5 pt-1">${rosterRows}</div>
@@ -4492,13 +4841,35 @@ window.hostBackToLobby = async () => {
   setBtnBusy('hostBackLobbyBtn', true, 'Returning...');
   try {
     const room = local.roomData;
-    const resetTeams = room.teams.map(t => ({
-      ...t,
-      budgetHalf: room.rules.budgetHalf,
-      roster: [],
-    }));
+    const resetPlayers = (room.players || []).filter(p => p && !p.leftRoom);
+    const resetTeams = room.teams.map(t => {
+      if (t.leftRoom || (!t.captainUid && t.leftMidDuel)) {
+        return {
+          ...t,
+          captainUid: null,
+          captainName: null,
+          isAI: false,
+          leftRoom: false,
+          leftByUid: null,
+          leftMidDuel: false,
+          leftAtVerdict: false,
+          budgetHalf: room.rules.budgetHalf,
+          roster: [],
+        };
+      }
+      return {
+        ...t,
+        leftRoom: false,
+        leftByUid: null,
+        leftMidDuel: false,
+        leftAtVerdict: false,
+        budgetHalf: room.rules.budgetHalf,
+        roster: [],
+      };
+    });
     await patchRoom(local.roomId, {
       status: 'LOBBY',
+      players: resetPlayers,
       teams: resetTeams,
       pool: [],
       auction: {
@@ -4868,6 +5239,9 @@ const perfectModule = initPerfectCharacterModule({
   loadTimedHistory,
   formatRelativeAge,
   vwIcon,
+  getParticipantPresenceStatus,
+  renderPresenceBadgeHTML,
+  sendPresenceHeartbeat,
 });
 
 // -------------------------------------------------------------------------
@@ -4962,14 +5336,20 @@ function startPingMonitor() {
       window.measureNetworkPing();
     }
   }, 10000);
-  window.addEventListener('online', () => window.measureNetworkPing());
+  window.addEventListener('online', () => {
+    window.measureNetworkPing();
+    sendPresenceHeartbeat(true);
+    refreshActivePresenceUI();
+  });
   window.addEventListener('offline', () => {
     smoothedPingMs = null;
     updatePingDisplay(null, false);
+    refreshActivePresenceUI();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       window.measureNetworkPing();
+      sendPresenceHeartbeat(true);
     }
   });
 }
@@ -4977,9 +5357,66 @@ function startPingMonitor() {
 // -------------------------------------------------------------------------
 // 16. INITIALIZE ON WINDOW LOAD
 // -------------------------------------------------------------------------
+async function tryRestoreRoomSession(roomId, requireMemberMatch = false) {
+  let room = null;
+  let readFailed = false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      room = await readRoom(roomId);
+      readFailed = false;
+      break;
+    } catch (_) {
+      readFailed = true;
+      if (attempt === 0) await new Promise(r => setTimeout(r, 600));
+    }
+  }
+  if (!room) {
+    if (readFailed && useFirebase && !requireMemberMatch) {
+      // Network blip right after refresh: keep session active and let Firestore listener recover
+      subscribeToRoom(roomId);
+      showToast(`Reconnecting to Room ${roomId}...`, 'info');
+      return true;
+    }
+    return false;
+  }
+  if (room.status === 'CLOSED') {
+    safeStorageRemove('session', 'vw_active_room');
+    clearRecentRoomBookmark();
+    if (!isRoomExpired(room)) showRoomClosedNotice(room);
+    return false;
+  }
+  const uid = currentUser?.uid;
+  const isMember = Boolean(
+    uid && (
+      room.hostUid === uid ||
+      (room.teams || []).some(t => t.captainUid === uid) ||
+      (room.players || []).some(p => p && p.uid === uid && !p.leftRoom)
+    )
+  );
+  if (requireMemberMatch && !isMember) {
+    clearRecentRoomBookmark();
+    return false;
+  }
+  if (!local.playerName && uid) {
+    const roomPlayer = (room.players || []).find(p => p.uid === uid);
+    const roomCaptain = (room.teams || []).find(t => t.captainUid === uid);
+    const restoredName = roomPlayer?.name || roomCaptain?.captainName || '';
+    if (restoredName) {
+      savePlayerProfile(restoredName);
+      safeStorageSet('session', 'vw_player_name', restoredName);
+      setActivePlayerName(restoredName);
+    }
+  }
+  subscribeToRoom(roomId, room);
+  showToast(`Resumed Room ${roomId}`, 'info');
+  return true;
+}
+
 async function initVerseWarsApp() {
   startPingMonitor();
   const savedRoomId = safeStorageGet('session', 'vw_active_room');
+  const recentBookmark = !savedRoomId ? loadRecentRoomBookmark() : null;
+  const restoreRoomId = savedRoomId || recentBookmark?.roomId || null;
   const sessionName = safeStorageGet('session', 'vw_player_name');
   const profileName = loadSavedPlayerProfile();
   const activeName = sessionName || profileName;
@@ -4992,42 +5429,28 @@ async function initVerseWarsApp() {
     if (legacyName) document.getElementById('playerNameInput').value = legacyName;
   }
 
-  if (savedRoomId) {
+  if (restoreRoomId) {
     document.getElementById('welcomeScreen').classList.add('hidden');
     document.getElementById('siteFooter')?.classList.add('hidden');
   }
 
   await initBackend();
 
+  let restored = false;
   if (savedRoomId) {
-    try {
-      const room = await readRoom(savedRoomId);
-      if (room && room.status !== 'CLOSED') {
-        if (!local.playerName) {
-          const roomPlayer = (room.players || []).find(p => p.uid === currentUser.uid);
-          const roomCaptain = (room.teams || []).find(t => t.captainUid === currentUser.uid);
-          const restoredName = roomPlayer?.name || roomCaptain?.captainName || activeName || '';
-          if (restoredName) {
-            savePlayerProfile(restoredName);
-            safeStorageSet('session', 'vw_player_name', restoredName);
-            setActivePlayerName(restoredName);
-          }
-        }
-        subscribeToRoom(savedRoomId, room);
-      } else {
-        safeStorageRemove('session', 'vw_active_room');
-        if (room && room.status === 'CLOSED' && !isRoomExpired(room)) {
-          showRoomClosedNotice(room);
-        }
-        showScreen('welcomeScreen');
-      }
-    } catch (_) {
+    restored = await tryRestoreRoomSession(savedRoomId, false);
+    if (!restored) {
       safeStorageRemove('session', 'vw_active_room');
+      showScreen('welcomeScreen');
+    }
+  } else if (recentBookmark?.roomId) {
+    restored = await tryRestoreRoomSession(recentBookmark.roomId, true);
+    if (!restored) {
       showScreen('welcomeScreen');
     }
   }
 
-  if (!savedRoomId && window.location.hash === '#credits') {
+  if (!restored && window.location.hash === '#credits') {
     openCreditsPage();
   }
 }
