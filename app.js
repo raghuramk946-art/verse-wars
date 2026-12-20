@@ -4848,9 +4848,101 @@ const perfectModule = initPerfectCharacterModule({
 });
 
 // -------------------------------------------------------------------------
-// 15. INITIALIZE ON WINDOW LOAD
+// 15. NETWORK PING & SIGNAL STRENGTH MONITOR
+// -------------------------------------------------------------------------
+function classifyPingSignal(ms, online = true) {
+  if (!online || ms === null || ms === undefined || !Number.isFinite(ms)) {
+    return { bars: 0, label: 'OFFLINE', quality: 'Offline', textClass: 'text-rose-400', barClass: 'bg-rose-400' };
+  }
+  const rounded = Math.max(1, Math.round(ms));
+  if (rounded < 120) {
+    return { bars: 4, label: `${rounded}ms`, quality: 'Excellent', textClass: 'text-emerald-300', barClass: 'bg-emerald-400' };
+  }
+  if (rounded < 250) {
+    return { bars: 3, label: `${rounded}ms`, quality: 'Good', textClass: 'text-cyan-300', barClass: 'bg-cyan-400' };
+  }
+  if (rounded < 500) {
+    return { bars: 2, label: `${rounded}ms`, quality: 'Fair', textClass: 'text-amber-300', barClass: 'bg-amber-400' };
+  }
+  return { bars: 1, label: `${rounded}ms`, quality: 'Weak', textClass: 'text-rose-300', barClass: 'bg-rose-400' };
+}
+
+function updatePingDisplay(ms, online = true) {
+  const badge = document.getElementById('headerPingBadge');
+  const textEl = document.getElementById('headerPingText');
+  const info = classifyPingSignal(ms, online);
+  if (badge) {
+    badge.title = `Signal: ${info.quality} (${info.label}) — click to refresh`;
+  }
+  if (textEl) {
+    textEl.textContent = info.label;
+    textEl.className = `vw-num ${info.textClass}`;
+  }
+  const barClasses = ['bg-emerald-400', 'bg-cyan-400', 'bg-amber-400', 'bg-rose-400', 'bg-zinc-600/60', 'bg-zinc-600'];
+  for (let i = 1; i <= 4; i++) {
+    const bar = document.getElementById(`pingBar${i}`);
+    if (!bar) continue;
+    bar.classList.remove(...barClasses);
+    bar.classList.add(i <= info.bars ? info.barClass : 'bg-zinc-600/60');
+  }
+}
+
+let pingProbeInFlight = false;
+window.measureNetworkPing = async () => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    updatePingDisplay(null, false);
+    return null;
+  }
+  if (pingProbeInFlight || typeof fetch !== 'function') return null;
+  pingProbeInFlight = true;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+  try {
+    const t0 = performance.now();
+    const res = await fetch(`./styles.css?_ping=${Date.now()}`, {
+      method: 'HEAD',
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    const rtt = performance.now() - t0;
+    if (!res.ok) {
+      updatePingDisplay(null, false);
+      return null;
+    }
+    updatePingDisplay(rtt, true);
+    return Math.round(rtt);
+  } catch (_) {
+    updatePingDisplay(null, false);
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+    pingProbeInFlight = false;
+  }
+};
+
+let pingIntervalId = null;
+function startPingMonitor() {
+  if (pingIntervalId) return;
+  window.measureNetworkPing();
+  pingIntervalId = setInterval(() => {
+    if (document.visibilityState !== 'hidden') {
+      window.measureNetworkPing();
+    }
+  }, 10000);
+  window.addEventListener('online', () => window.measureNetworkPing());
+  window.addEventListener('offline', () => updatePingDisplay(null, false));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      window.measureNetworkPing();
+    }
+  });
+}
+
+// -------------------------------------------------------------------------
+// 16. INITIALIZE ON WINDOW LOAD
 // -------------------------------------------------------------------------
 async function initVerseWarsApp() {
+  startPingMonitor();
   const savedRoomId = safeStorageGet('session', 'vw_active_room');
   const sessionName = safeStorageGet('session', 'vw_player_name');
   const profileName = loadSavedPlayerProfile();

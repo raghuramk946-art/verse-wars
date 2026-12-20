@@ -90,6 +90,19 @@
           </svg>
         </button>
 
+        <!-- Network Ping & Signal Strength Meter -->
+        <button type="button" id="headerPingBadge" onclick="measureNetworkPing()" title="Network signal strength — click to refresh ping"
+          aria-label="Network ping and signal strength"
+          class="vw-btn items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#141820] border border-white/[0.1] text-[11px] font-mono font-bold text-zinc-300">
+          <span class="inline-flex items-end gap-[2px] h-3.5" aria-hidden="true">
+            <span id="pingBar1" class="w-[3px] h-1.5 rounded-sm bg-zinc-600 transition-colors"></span>
+            <span id="pingBar2" class="w-[3px] h-2 rounded-sm bg-zinc-600 transition-colors"></span>
+            <span id="pingBar3" class="w-[3px] h-2.5 rounded-sm bg-zinc-600 transition-colors"></span>
+            <span id="pingBar4" class="w-[3px] h-3.5 rounded-sm bg-zinc-600 transition-colors"></span>
+          </span>
+          <span id="headerPingText" class="vw-num text-zinc-400">--ms</span>
+        </button>
+
         <!-- Sound Toggle -->
         <button id="soundToggleBtn" onclick="toggleSound()" title="Toggle Sound Effects"
           class="vw-btn vw-btn-secondary p-2 rounded-lg text-zinc-300">
