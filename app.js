@@ -2003,7 +2003,7 @@ window.requestRoomExit = () => {
     badgeEl.textContent = 'Joined Player';
     badgeEl.className = 'inline-block px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-amber-500/15 text-amber-300 border border-amber-500/35';
     titleEl.textContent = 'Are you sure you want to leave the room?';
-    msgEl.textContent = 'You will be disconnected from this auction room. Other participants can continue playing.';
+    msgEl.textContent = 'You will be disconnected from this room. Other participants can continue playing.';
     confirmBtn.textContent = 'Leave Room';
     confirmBtn.className = 'vw-btn vw-btn-amber-solid px-5 py-2.5 rounded-lg disabled:opacity-50 text-xs font-bold';
   }
@@ -2056,22 +2056,24 @@ async function leaveRoomAsPlayer(roomId) {
       return { reason: 'already_closed' };
     }
 
+    const isPerfectMode = room.rules?.gameMode === 'perfect_character';
     const updatedPlayers = (room.players || []).filter(p => p.uid !== currentUser.uid);
     const updatedTeams = (room.teams || []).map(t => {
       if (t.captainUid !== currentUser.uid) return t;
       if (room.status === 'LOBBY') {
-        return { ...t, captainUid: null, captainName: null, isAI: false };
+        return { ...t, captainUid: null, captainName: null, isAI: false, leftMidDuel: false, leftAtVerdict: false };
       }
       if (room.status === 'AUCTION') {
-        // Hand team over to AI so auction continues uninterrupted for remaining players
+        // Hand team over to AI so match continues uninterrupted for remaining players
         return {
           ...t,
           captainUid: null,
           isAI: true,
+          ...(isPerfectMode ? { leftMidDuel: true } : {}),
           captainName: `${t.captainName || local.playerName || t.name} (Auto)`,
         };
       }
-      return { ...t, captainUid: null };
+      return { ...t, captainUid: null, ...(isPerfectMode ? { leftAtVerdict: true } : {}) };
     });
 
     const leaverName = local.playerName || 'Player';

@@ -720,16 +720,18 @@ export function initPerfectCharacterModule(ctx) {
 
   window.hostStartPerfectDuel = async () => {
     if (!isHost() || !local.roomData || local.roomData.status !== 'LOBBY') return;
-    const t2 = local.roomData.teams?.[1];
-    if (!t2 || (!t2.captainUid && !t2.isAI)) {
-      showToast('Wait for an opponent to join or click "Play vs AI Bot" first!', 'error');
-      return;
-    }
     triggerTapFeedback();
     setBtnBusy('perfectStartDuelBtn', true, 'Starting...');
     try {
-      const payload = buildNewMatchPayload(local.roomData);
-      await patchRoom(local.roomId, payload);
+      const res = await mutateRoom(local.roomId, (latest) => {
+        if (latest.status !== 'LOBBY') return { reason: 'not_lobby' };
+        const t2 = latest.teams?.[1];
+        if (!t2 || (!t2.captainUid && !t2.isAI)) return { reason: 'no_opponent' };
+        return { patch: buildNewMatchPayload(latest), meta: { started: true } };
+      });
+      if (!res.applied && res.reason === 'no_opponent') {
+        showToast('Wait for an opponent to join or click "Play vs AI Bot" first!', 'error');
+      }
     } finally {
       setBtnBusy('perfectStartDuelBtn', false);
     }
@@ -741,8 +743,66 @@ export function initPerfectCharacterModule(ctx) {
     setBtnBusy('perfectRematchBtn', true, 'Starting Rematch...');
     try {
       resetPerfectClientState();
-      const payload = buildNewMatchPayload(local.roomData);
-      await patchRoom(local.roomId, payload);
+      const res = await mutateRoom(local.roomId, (latest) => {
+        const t2 = latest.teams?.[1];
+        const hasActiveOpponent = Boolean(t2 && (t2.captainUid || (t2.isAI && !t2.leftMidDuel)));
+        if (!hasActiveOpponent) {
+          const p1Lifelines = pickMatchLifelines(cryptoShuffle);
+          const p2Lifelines = pickMatchLifelines(cryptoShuffle, p1Lifelines);
+          const clearedTeams = (latest.teams || []).map((t, idx) =>
+            idx === 0
+              ? {
+                  ...t,
+                  slots: emptyPerfectSlots(),
+                  lifelines: p1Lifelines,
+                  revealActive: false,
+                  revealRound: null,
+                  revealCardIndex: null,
+                  placedRounds: [],
+                  activeCardIndex: 0,
+                }
+              : {
+                  ...t,
+                  captainUid: null,
+                  captainName: null,
+                  isAI: false,
+                  leftMidDuel: false,
+                  leftAtVerdict: false,
+                  slots: emptyPerfectSlots(),
+                  lifelines: p2Lifelines,
+                  revealActive: false,
+                  revealRound: null,
+                  revealCardIndex: null,
+                  placedRounds: [],
+                  activeCardIndex: 5,
+                }
+          );
+          return {
+            patch: {
+              status: 'LOBBY',
+              teams: clearedTeams,
+              pool: [],
+              auction: {
+                isPaused: false,
+                currentBidHalf: 0,
+                activeSerial: 0,
+                perfect: {
+                  round: 1,
+                  phase: 'LOBBY',
+                  roundStartedAt: 0,
+                  roundEndsAt: 0,
+                },
+              },
+              logs: mergeRoomLogs(latest.logs, [{ text: '👋 Opponent left — returned to Lobby for next challenger.', type: 'info', time: nowTime() }]),
+            },
+            meta: { returnedToLobby: true },
+          };
+        }
+        return { patch: buildNewMatchPayload(latest), meta: { rematch: true } };
+      });
+      if (res.applied && res.data?.returnedToLobby) {
+        showToast('Opponent left — returned to Lobby to invite a player or Play vs AI Bot!', 'info');
+      }
     } finally {
       setBtnBusy('perfectRematchBtn', false);
     }
@@ -972,6 +1032,12 @@ export function initPerfectCharacterModule(ctx) {
       renderPerfectVerdict(room);
       return;
     }
+    if (pLocal.showdownInterval) {
+      clearInterval(pLocal.showdownInterval);
+      pLocal.showdownInterval = null;
+    }
+    pLocal.showdownMatchId = '';
+    pLocal.showdownStep = 0;
 
     preloadPerfectPoolPortraits(room);
     const rules = room.rules || {};
@@ -1666,7 +1732,13 @@ export function initPerfectCharacterModule(ctx) {
   }
 
   function renderPerfectVerdict(room) {
-    stopPerfectTimers();
+    if (pLocal.timerRAF) {
+      cancelAnimationFrame(pLocal.timerRAF);
+      pLocal.timerRAF = null;
+    }
+    clearTimeout(pLocal.botTimeout);
+    pLocal.botTimeout = null;
+    pLocal.botScheduledSig = '';
     preloadPerfectPoolPortraits(room);
 
     const p1 = room.teams?.[0] || {};
@@ -1679,7 +1751,12 @@ export function initPerfectCharacterModule(ctx) {
     renderPerfectRadarChart(p1.slots, p2.slots);
 
     const host = isHost();
-    document.getElementById('perfectRematchBtn').classList.toggle('hidden', !host);
+    const rematchBtn = document.getElementById('perfectRematchBtn');
+    const opponentPresent = Boolean(p2.captainUid || (p2.isAI && !p2.leftMidDuel));
+    if (rematchBtn) {
+      rematchBtn.classList.toggle('hidden', !host);
+      rematchBtn.textContent = opponentPresent ? 'Rematch' : 'Return to Lobby (Opponent Left)';
+    }
     document.getElementById('perfectGuestRematchWait').classList.toggle('hidden', host);
 
     // Promote AUCTION SHOWDOWN -> VERDICT on Host cleanly
@@ -1775,9 +1852,13 @@ export function initPerfectCharacterModule(ctx) {
       }
     };
 
-    if (pLocal.showdownMatchId === matchKey && pLocal.showdownStep >= 5) {
-      drawStep(5);
+    if (pLocal.showdownMatchId === matchKey) {
+      drawStep(Math.max(1, pLocal.showdownStep || 1));
       return;
+    }
+    if (pLocal.showdownInterval) {
+      clearInterval(pLocal.showdownInterval);
+      pLocal.showdownInterval = null;
     }
 
     pLocal.showdownMatchId = matchKey;
