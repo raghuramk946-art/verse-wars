@@ -4872,7 +4872,7 @@ function updatePingDisplay(ms, online = true) {
   const textEl = document.getElementById('headerPingText');
   const info = classifyPingSignal(ms, online);
   if (badge) {
-    badge.title = `Signal: ${info.quality} (${info.label}) — click to refresh`;
+    badge.title = `Signal: ${info.quality} (${info.label})`;
   }
   if (textEl) {
     textEl.textContent = info.label;
@@ -4888,8 +4888,10 @@ function updatePingDisplay(ms, online = true) {
 }
 
 let pingProbeInFlight = false;
+let smoothedPingMs = null;
 window.measureNetworkPing = async () => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    smoothedPingMs = null;
     updatePingDisplay(null, false);
     return null;
   }
@@ -4906,12 +4908,15 @@ window.measureNetworkPing = async () => {
     });
     const rtt = performance.now() - t0;
     if (!res.ok) {
+      smoothedPingMs = null;
       updatePingDisplay(null, false);
       return null;
     }
-    updatePingDisplay(rtt, true);
-    return Math.round(rtt);
+    smoothedPingMs = smoothedPingMs === null ? rtt : (smoothedPingMs * 0.65 + rtt * 0.35);
+    updatePingDisplay(smoothedPingMs, true);
+    return Math.round(smoothedPingMs);
   } catch (_) {
+    smoothedPingMs = null;
     updatePingDisplay(null, false);
     return null;
   } finally {
@@ -4923,14 +4928,22 @@ window.measureNetworkPing = async () => {
 let pingIntervalId = null;
 function startPingMonitor() {
   if (pingIntervalId) return;
-  window.measureNetworkPing();
+  // Delay initial probe briefly so page startup asset downloads do not inflate first ping reading
+  setTimeout(() => {
+    if (document.visibilityState !== 'hidden') {
+      window.measureNetworkPing();
+    }
+  }, 600);
   pingIntervalId = setInterval(() => {
     if (document.visibilityState !== 'hidden') {
       window.measureNetworkPing();
     }
   }, 10000);
   window.addEventListener('online', () => window.measureNetworkPing());
-  window.addEventListener('offline', () => updatePingDisplay(null, false));
+  window.addEventListener('offline', () => {
+    smoothedPingMs = null;
+    updatePingDisplay(null, false);
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       window.measureNetworkPing();
