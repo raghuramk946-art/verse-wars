@@ -373,7 +373,7 @@ export function initPerfectCharacterModule(ctx) {
     localRollEndMs: 0,
     localRoundEndMs: 0,
     timeoutSelfSig: '',
-    timeoutHostSig: '',
+    timeoutAllSig: '',
     advanceSentSig: '',
     placeInFlight: false,
     lastLeftSlotsSig: '',
@@ -417,7 +417,7 @@ export function initPerfectCharacterModule(ctx) {
     pLocal.localRollEndMs = 0;
     pLocal.localRoundEndMs = 0;
     pLocal.timeoutSelfSig = '';
-    pLocal.timeoutHostSig = '';
+    pLocal.timeoutAllSig = '';
     pLocal.advanceSentSig = '';
     pLocal.placeInFlight = false;
     pLocal.lastLeftSlotsSig = '';
@@ -431,7 +431,7 @@ export function initPerfectCharacterModule(ctx) {
     if (pLocal.roundClockSig === sig) return;
     pLocal.roundClockSig = sig;
     pLocal.timeoutSelfSig = '';
-    pLocal.timeoutHostSig = '';
+    pLocal.timeoutAllSig = '';
     pLocal.advanceSentSig = '';
     pLocal.placeInFlight = false;
     pLocal.lastLeftSlotsSig = '';
@@ -1241,8 +1241,9 @@ export function initPerfectCharacterModule(ctx) {
           pLocal.timeoutSelfSig = sig;
           autoResolvePerfectRoundTimeout(latest, false);
         }
-        if (isHost() && now >= pLocal.localRoundEndMs + 2500 && pLocal.timeoutHostSig !== sig) {
-          pLocal.timeoutHostSig = sig;
+        // Any active participant (Guest or Host) resolves offline/unplaced players after grace window
+        if (now >= pLocal.localRoundEndMs + 2500 && pLocal.timeoutAllSig !== sig) {
+          pLocal.timeoutAllSig = sig;
           autoResolvePerfectRoundTimeout(latest, true);
           return;
         }
@@ -1665,7 +1666,9 @@ export function initPerfectCharacterModule(ctx) {
           const isMyTeam = Boolean(uid && t.captainUid === uid);
           if (!resolveAll && !isMyTeam && !t.isAI) return t;
           changed = true;
-          const openKey = PERFECT_STATS.map(s => s.key).find(k => !t.slots?.[k]);
+          const openKeys = PERFECT_STATS.map(s => s.key).filter(k => !t.slots?.[k]);
+          const shuffledOpen = typeof cryptoShuffle === 'function' ? cryptoShuffle(openKeys) : openKeys;
+          const openKey = shuffledOpen[0] || null;
           const card = latest.pool?.[t.activeCardIndex];
           if (!openKey || !card) return { ...t, placedRounds: [...(t.placedRounds || []), round] };
           return {
@@ -1885,5 +1888,6 @@ export function initPerfectCharacterModule(ctx) {
     renderPerfectVerdict,
     renderPerfectMatchHistory,
     resetPerfectClientState,
+    autoResolvePerfectRoundTimeout,
   };
 }
