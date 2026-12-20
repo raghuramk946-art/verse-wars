@@ -1,22 +1,52 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { initPerfectCharacterModule } from './perfect.js';
 
 // -------------------------------------------------------------------------
 // 1. MULTIPLAYER STORAGE LAYER (Firebase Firestore + Local/Broadcast Fallback)
 // -------------------------------------------------------------------------
 let db = null;
+let fbSdk = null;
 let currentUser = null;
 let useFirebase = false;
 let roomUnsubscribe = null;
-const broadcastChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('verse_wars_sync') : null;
+const broadcastChannel = (() => {
+  try {
+    return (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('verse_wars_sync') : null;
+  } catch (_) {
+    return null;
+  }
+})();
+const memoryStorage = { local: new Map(), session: new Map() };
+
+function safeStorageGet(kind, key) {
+  try {
+    const store = kind === 'session' ? window.sessionStorage : window.localStorage;
+    const val = store?.getItem(key);
+    if (val !== null && val !== undefined) return val;
+  } catch (_) {}
+  return memoryStorage[kind].get(key) ?? null;
+}
+
+function safeStorageSet(kind, key, value) {
+  memoryStorage[kind].set(key, String(value));
+  try {
+    const store = kind === 'session' ? window.sessionStorage : window.localStorage;
+    store?.setItem(key, String(value));
+  } catch (_) {}
+}
+
+function safeStorageRemove(kind, key) {
+  memoryStorage[kind].delete(key);
+  try {
+    const store = kind === 'session' ? window.sessionStorage : window.localStorage;
+    store?.removeItem(key);
+  } catch (_) {}
+}
 
 function getLocalPlayerId() {
-  let id = sessionStorage.getItem('vw_uid');
+  let id = safeStorageGet('session', 'vw_uid');
   if (!id) {
     id = 'usr_' + Math.random().toString(36).substring(2, 10);
-    sessionStorage.setItem('vw_uid', id);
+    safeStorageSet('session', 'vw_uid', id);
   }
   return id;
 }
@@ -33,18 +63,28 @@ async function initBackend() {
     currentUser = { uid: getLocalPlayerId() };
     try {
       if (window.__FIREBASE_CONFIG__ && window.__FIREBASE_CONFIG__.apiKey) {
-        const app = initializeApp(window.__FIREBASE_CONFIG__);
-        const auth = getAuth(app);
+        const loadSdkPromise = Promise.all([
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'),
+        ]);
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Firebase SDK load timeout')), 10000)
+        );
+        const [appMod, authMod, fsMod] = await Promise.race([loadSdkPromise, timeoutPromise]);
+        fbSdk = { ...appMod, ...authMod, ...fsMod };
+        const app = fbSdk.initializeApp(window.__FIREBASE_CONFIG__);
+        const auth = fbSdk.getAuth(app);
         if (typeof auth.authStateReady === 'function') {
           await auth.authStateReady();
         }
-        const fbUser = auth.currentUser || (await signInAnonymously(auth)).user;
+        const fbUser = auth.currentUser || (await fbSdk.signInAnonymously(auth)).user;
         currentUser = { uid: fbUser.uid };
-        db = getFirestore(app);
+        db = fbSdk.getFirestore(app);
         useFirebase = true;
       }
     } catch (err) {
-      console.warn('Running in local/cross-tab sync mode:', err.message);
+      console.warn('Running in local/cross-tab sync mode:', err?.message || err);
       useFirebase = false;
     }
   })();
@@ -52,27 +92,27 @@ async function initBackend() {
 }
 
 async function readRoom(roomId) {
-  if (useFirebase && db) {
-    const snap = await getDoc(doc(db, 'rooms', roomId));
+  if (useFirebase && db && fbSdk) {
+    const snap = await fbSdk.getDoc(fbSdk.doc(db, 'rooms', roomId));
     return snap.exists() ? snap.data() : null;
   }
-  const raw = localStorage.getItem('vw_room_' + roomId);
+  const raw = safeStorageGet('local', 'vw_room_' + roomId);
   return raw ? JSON.parse(raw) : null;
 }
 
 async function writeRoom(roomId, data) {
-  if (useFirebase && db) {
-    await setDoc(doc(db, 'rooms', roomId), data);
+  if (useFirebase && db && fbSdk) {
+    await fbSdk.setDoc(fbSdk.doc(db, 'rooms', roomId), data);
     return;
   }
-  localStorage.setItem('vw_room_' + roomId, JSON.stringify(data));
+  safeStorageSet('local', 'vw_room_' + roomId, JSON.stringify(data));
   if (broadcastChannel) broadcastChannel.postMessage({ roomId, data });
   if (local.roomId === roomId) handleRoomSnapshot(data);
 }
 
 async function patchRoom(roomId, partial) {
-  if (useFirebase && db) {
-    await updateDoc(doc(db, 'rooms', roomId), partial);
+  if (useFirebase && db && fbSdk) {
+    await fbSdk.updateDoc(fbSdk.doc(db, 'rooms', roomId), partial);
     return;
   }
   const existing = await readRoom(roomId);
@@ -83,10 +123,10 @@ async function patchRoom(roomId, partial) {
 
 async function mutateRoom(roomId, mutatorFn) {
   if (!roomId) return { applied: false, reason: 'no_room' };
-  if (useFirebase && db) {
-    const ref = doc(db, 'rooms', roomId);
+  if (useFirebase && db && fbSdk) {
+    const ref = fbSdk.doc(db, 'rooms', roomId);
     let outcome = { applied: false };
-    await runTransaction(db, async (tx) => {
+    await fbSdk.runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists()) {
         outcome = { applied: false, reason: 'not_found' };
@@ -120,12 +160,12 @@ function subscribeToRoom(roomId, initialRoom = null) {
     roomUnsubscribe = null;
   }
   local.roomId = roomId;
-  sessionStorage.setItem('vw_active_room', roomId);
+  safeStorageSet('session', 'vw_active_room', roomId);
   ensureRoomBackGuard(roomId);
 
-  if (useFirebase && db) {
+  if (useFirebase && db && fbSdk) {
     if (initialRoom) handleRoomSnapshot(initialRoom);
-    roomUnsubscribe = onSnapshot(doc(db, 'rooms', roomId), (snap) => {
+    roomUnsubscribe = fbSdk.onSnapshot(fbSdk.doc(db, 'rooms', roomId), (snap) => {
       if (snap.exists()) handleRoomSnapshot(snap.data());
     });
   } else {
@@ -1621,7 +1661,7 @@ window.confirmPlayerName = () => {
     return;
   }
   savePlayerProfile(raw);
-  sessionStorage.setItem('vw_player_name', raw);
+  safeStorageSet('session', 'vw_player_name', raw);
   setActivePlayerName(raw);
   playTone(520, 0.1, 'triangle', 0.1);
 };
@@ -1703,7 +1743,7 @@ window.handleCreateRoom = () => {
   if (!local.playerName) return confirmPlayerName();
   triggerTapFeedback();
   document.getElementById('roomClosedBanner')?.classList.add('hidden');
-  sessionStorage.removeItem('vw_active_room');
+  safeStorageRemove('session', 'vw_active_room');
   local.roomId = null;
   local.roomData = null;
   local.draftRules = defaultDraftRules();
@@ -1892,7 +1932,7 @@ function cleanupRoomSession() {
     roomUnsubscribe();
     roomUnsubscribe = null;
   }
-  sessionStorage.removeItem('vw_active_room');
+  safeStorageRemove('session', 'vw_active_room');
   local.roomId = null;
   local.roomData = null;
   local.lastRevealedSerial = null;
@@ -4796,16 +4836,16 @@ const perfectModule = initPerfectCharacterModule({
 // 15. INITIALIZE ON WINDOW LOAD
 // -------------------------------------------------------------------------
 async function initVerseWarsApp() {
-  const savedRoomId = sessionStorage.getItem('vw_active_room');
-  const sessionName = sessionStorage.getItem('vw_player_name');
+  const savedRoomId = safeStorageGet('session', 'vw_active_room');
+  const sessionName = safeStorageGet('session', 'vw_player_name');
   const profileName = loadSavedPlayerProfile();
   const activeName = sessionName || profileName;
 
   if (activeName) {
-    if (!sessionName) sessionStorage.setItem('vw_player_name', activeName);
+    if (!sessionName) safeStorageSet('session', 'vw_player_name', activeName);
     setActivePlayerName(activeName);
   } else {
-    const legacyName = localStorage.getItem('vw_player_name');
+    const legacyName = safeStorageGet('local', 'vw_player_name');
     if (legacyName) document.getElementById('playerNameInput').value = legacyName;
   }
 
@@ -4826,20 +4866,20 @@ async function initVerseWarsApp() {
           const restoredName = roomPlayer?.name || roomCaptain?.captainName || activeName || '';
           if (restoredName) {
             savePlayerProfile(restoredName);
-            sessionStorage.setItem('vw_player_name', restoredName);
+            safeStorageSet('session', 'vw_player_name', restoredName);
             setActivePlayerName(restoredName);
           }
         }
         subscribeToRoom(savedRoomId, room);
       } else {
-        sessionStorage.removeItem('vw_active_room');
+        safeStorageRemove('session', 'vw_active_room');
         if (room && room.status === 'CLOSED' && !isRoomExpired(room)) {
           showRoomClosedNotice(room);
         }
         showScreen('welcomeScreen');
       }
     } catch (_) {
-      sessionStorage.removeItem('vw_active_room');
+      safeStorageRemove('session', 'vw_active_room');
       showScreen('welcomeScreen');
     }
   }

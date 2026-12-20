@@ -11,28 +11,30 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
   <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            display: ['"Bebas Neue"', 'sans-serif'],
-            sans: ['Inter', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-          animation: {
-            'pulse-fast': 'pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-            'pop-in': 'studioReveal 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-          },
-          keyframes: {
-            studioReveal: {
-              '0%': { opacity: '0', transform: 'translateY(6px)' },
-              '100%': { opacity: '1', transform: 'translateY(0)' },
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['"Bebas Neue"', 'sans-serif'],
+              sans: ['Inter', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace'],
+            },
+            animation: {
+              'pulse-fast': 'pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+              'pop-in': 'studioReveal 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            },
+            keyframes: {
+              studioReveal: {
+                '0%': { opacity: '0', transform: 'translateY(6px)' },
+                '100%': { opacity: '1', transform: 'translateY(0)' },
+              },
             },
           },
         },
-      },
-    };
+      };
+    }
   </script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -158,15 +160,15 @@
             </label>
             <span class="font-mono text-[10px] text-zinc-500 uppercase tracking-wider">Saved 24h locally</span>
           </div>
-          <div class="flex flex-col sm:flex-row gap-2.5">
-            <input id="playerNameInput" type="text" maxlength="22" placeholder="Enter your name (e.g., Tony, Ichigo, Gojo)..."
-              onkeydown="if(event.key==='Enter') confirmPlayerName()"
+          <form onsubmit="event.preventDefault(); window.confirmPlayerName?.();" class="flex flex-col sm:flex-row gap-2.5">
+            <input id="playerNameInput" type="text" maxlength="22" enterkeyhint="go" autocomplete="nickname"
+              placeholder="Enter your name (e.g., Tony, Ichigo, Gojo)..."
               class="vw-input flex-1 px-4 py-3 rounded-lg text-sm font-medium" />
-            <button onclick="confirmPlayerName()" id="confirmNameBtn"
+            <button type="submit" id="confirmNameBtn"
               class="vw-btn vw-btn-primary px-7 py-3 rounded-lg font-display text-xl tracking-wider uppercase">
               Continue
             </button>
-          </div>
+          </form>
         </div>
 
         <!-- Step 2+: Unlocked once Name is set -->
