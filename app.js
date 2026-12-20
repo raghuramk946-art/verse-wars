@@ -1,6 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initPerfectCharacterModule } from './perfect.js';
 
 // -------------------------------------------------------------------------
 // 1. MULTIPLAYER STORAGE LAYER (Firebase Firestore + Local/Broadcast Fallback)
@@ -1062,7 +1063,15 @@ async function preloadUniversePortraits(universeId) {
     statusEl.textContent = `${loadedCount}/${universe.characters.length} solo portraits ready`;
   }
   if (local.roomData && local.roomData.status === 'AUCTION') {
-    renderAuction(local.roomData);
+    if (local.roomData.rules?.gameMode === 'perfect_character') {
+      if (local.roomData.auction?.perfect?.phase === 'SHOWDOWN') {
+        perfectModule.renderPerfectVerdict(local.roomData);
+      } else {
+        perfectModule.renderPerfectArena(local.roomData);
+      }
+    } else {
+      renderAuction(local.roomData);
+    }
   }
 }
 
@@ -1184,6 +1193,7 @@ const local = {
   chatBaselineRoomId: null,
   lastRenderedChatSig: '',
   pendingJoinScrollRoomId: null,
+  selectedGameMode: null,
 };
 
 function triggerTapFeedback() {
@@ -1293,7 +1303,11 @@ function showToast(message, type = 'info') {
 
 function showScreen(screenId) {
   local.activeScreen = screenId;
-  ['welcomeScreen', 'lobbyScreen', 'auctionScreen', 'verdictScreen', 'creditsScreen'].forEach(id => {
+  [
+    'welcomeScreen', 'lobbyScreen', 'auctionScreen', 'verdictScreen',
+    'perfectLobbyScreen', 'perfectArenaScreen', 'perfectVerdictScreen',
+    'creditsScreen',
+  ].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('hidden', id !== screenId);
   });
@@ -1387,21 +1401,25 @@ function savePlayerProfile(name) {
   } catch (_) {}
 }
 
-function loadMatchHistory() {
+function loadTimedHistory(storageKey) {
   try {
-    const raw = localStorage.getItem(MATCH_HISTORY_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     const now = Date.now();
     const fresh = parsed.filter(item => item && Number.isFinite(item.timestamp) && (now - item.timestamp) < SESSION_TTL_MS);
     if (fresh.length !== parsed.length) {
-      localStorage.setItem(MATCH_HISTORY_KEY, JSON.stringify(fresh));
+      localStorage.setItem(storageKey, JSON.stringify(fresh));
     }
     return fresh;
   } catch (_) {
     return [];
   }
+}
+
+function loadMatchHistory() {
+  return loadTimedHistory(MATCH_HISTORY_KEY);
 }
 
 function saveMatchToHistory(room, scoredTeams, mvp, steal) {
@@ -1558,9 +1576,43 @@ function setActivePlayerName(name) {
   document.getElementById('headerPlayerBadge').classList.add('flex');
   document.getElementById('welcomeActiveName').textContent = name;
   document.getElementById('captainNameStep').classList.add('hidden');
-  document.getElementById('roomActionCards').classList.remove('hidden');
+  document.getElementById('welcomePlayerBar')?.classList.remove('hidden');
+  if (local.selectedGameMode === 'anime_auction') {
+    window.selectGameMode('anime_auction');
+  } else if (local.selectedGameMode === 'perfect_character') {
+    window.selectGameMode('perfect_character');
+  } else {
+    window.backToModeSelector();
+  }
   renderMatchHistory();
+  perfectModule.renderPerfectMatchHistory?.();
 }
+
+window.selectGameMode = (mode) => {
+  triggerTapFeedback();
+  clearJoinErrors();
+  local.selectedGameMode = mode;
+  document.getElementById('modeSelectStep')?.classList.add('hidden');
+  document.getElementById('backToModesBtn')?.classList.remove('hidden');
+  if (mode === 'perfect_character') {
+    document.getElementById('roomActionCards')?.classList.add('hidden');
+    document.getElementById('perfectActionCards')?.classList.remove('hidden');
+    perfectModule.renderPerfectMatchHistory?.();
+  } else {
+    document.getElementById('perfectActionCards')?.classList.add('hidden');
+    document.getElementById('roomActionCards')?.classList.remove('hidden');
+    renderMatchHistory();
+  }
+};
+
+window.backToModeSelector = () => {
+  clearJoinErrors();
+  local.selectedGameMode = null;
+  document.getElementById('roomActionCards')?.classList.add('hidden');
+  document.getElementById('perfectActionCards')?.classList.add('hidden');
+  document.getElementById('backToModesBtn')?.classList.add('hidden');
+  document.getElementById('modeSelectStep')?.classList.remove('hidden');
+};
 
 window.confirmPlayerName = () => {
   const raw = (document.getElementById('playerNameInput').value || '').trim();
@@ -1575,11 +1627,28 @@ window.confirmPlayerName = () => {
 };
 
 window.editPlayerName = () => {
-  document.getElementById('roomActionCards').classList.add('hidden');
+  clearJoinErrors();
+  document.getElementById('welcomePlayerBar')?.classList.add('hidden');
+  document.getElementById('modeSelectStep')?.classList.add('hidden');
+  document.getElementById('roomActionCards')?.classList.add('hidden');
+  document.getElementById('perfectActionCards')?.classList.add('hidden');
   document.getElementById('captainNameStep').classList.remove('hidden');
   const input = document.getElementById('playerNameInput');
   input.focus();
   input.select();
+};
+
+window.clearJoinErrors = () => {
+  const auctionErr = document.getElementById('joinRoomErrorBanner');
+  if (auctionErr) {
+    auctionErr.textContent = '';
+    auctionErr.classList.add('hidden');
+  }
+  const perfectErr = document.getElementById('joinPerfectErrorBanner');
+  if (perfectErr) {
+    perfectErr.textContent = '';
+    perfectErr.classList.add('hidden');
+  }
 };
 
 function showJoinError(msg) {
@@ -1746,6 +1815,10 @@ window.handleJoinRoom = async () => {
       showJoinError(`Room "${code}" not found. Check the Room ID and try again.`);
       return;
     }
+    if (room.rules?.gameMode === 'perfect_character') {
+      showJoinError('That Room ID is for Perfect Character 1v1 — switch to Perfect Character mode to join it.');
+      return;
+    }
     if (room.status === 'CLOSED') {
       showJoinError('This room was closed by the host.');
       return;
@@ -1814,6 +1887,7 @@ function showRoomClosedNotice(room) {
 function cleanupRoomSession() {
   clearAIHostLobbyCountdown();
   stopAllAuctionTimers();
+  perfectModule.resetPerfectClientState();
   if (roomUnsubscribe) {
     roomUnsubscribe();
     roomUnsubscribe = null;
@@ -1836,10 +1910,12 @@ function cleanupRoomSession() {
   local.pendingJoinScrollRoomId = null;
   closeRoomExitModal();
   closeSkipToEndModal();
+  clearJoinErrors();
   clearRoomBackGuard();
   document.getElementById('headerRoomBadge').classList.add('hidden');
   document.getElementById('leaveRoomBtn').classList.add('hidden');
   renderMatchHistory();
+  perfectModule.renderPerfectMatchHistory?.();
   showScreen('welcomeScreen');
 }
 
@@ -2058,6 +2134,40 @@ function handleRoomSnapshot(room) {
   document.getElementById('headerRoomBadge').classList.add('flex');
   document.getElementById('leaveRoomBtn').classList.remove('hidden');
 
+  const isPerfectMode = room.rules?.gameMode === 'perfect_character';
+  const viewingCredits = local.activeScreen === 'creditsScreen';
+
+  if (isPerfectMode) {
+    stopAllAuctionTimers();
+    clearAIHostLobbyCountdown();
+    document.getElementById('ambientBackdrop').style.background =
+      'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(245, 158, 11, 0.10), transparent 65%), radial-gradient(ellipse 50% 40% at 85% 95%, rgba(139, 92, 246, 0.08), transparent 60%), #090A0D';
+
+    if (room.status === 'LOBBY') {
+      if (viewingCredits) {
+        local.returnScreen = 'perfectLobbyScreen';
+      } else {
+        showScreen('perfectLobbyScreen');
+      }
+      perfectModule.renderPerfectLobby(room);
+    } else if (room.status === 'AUCTION' && room.auction?.perfect?.phase !== 'SHOWDOWN') {
+      if (viewingCredits) {
+        local.returnScreen = 'perfectArenaScreen';
+      } else {
+        showScreen('perfectArenaScreen');
+      }
+      perfectModule.renderPerfectArena(room);
+    } else {
+      if (viewingCredits) {
+        local.returnScreen = 'perfectVerdictScreen';
+      } else {
+        showScreen('perfectVerdictScreen');
+      }
+      perfectModule.renderPerfectVerdict(room);
+    }
+    return;
+  }
+
   // Update Ambient Universe Glow
   const univ = UNIVERSES.find(u => u.id === room.rules.universeId) || UNIVERSES[0];
   document.getElementById('ambientBackdrop').style.background =
@@ -2066,7 +2176,6 @@ function handleRoomSnapshot(room) {
   // Preload selected universe portraits in background
   preloadUniversePortraits(univ.id);
 
-  const viewingCredits = local.activeScreen === 'creditsScreen';
   if (room.status === 'LOBBY') {
     stopAllAuctionTimers();
     if (viewingCredits) {
@@ -2633,6 +2742,7 @@ window.hostStartAuction = async () => {
 // 10. LIVE AUCTION ARENA RENDERING & BIDDING LOGIC
 // -------------------------------------------------------------------------
 function renderAuction(room) {
+  if (!room || room.rules?.gameMode === 'perfect_character') return;
   const rules = room.rules;
   const auction = room.auction;
   const universe = UNIVERSES.find(u => u.id === rules.universeId) || UNIVERSES[0];
@@ -4608,10 +4718,19 @@ const FOOTER_INFO_CONTENT = {
   howToPlay: {
     title: 'HOW TO PLAY',
     body: `
-      <p><strong>1. Set Captain Name:</strong> Enter your name once—your profile and match history are saved locally for 24 hours.</p>
-      <p><strong>2. Create or Join a Room:</strong> Choose a universe, team count, squad size, pool size, budget, timer, and optional Blind Bidding lots (0–3 or All).</p>
-      <p><strong>3. Live Bidding &amp; Pass:</strong> Bid sequentially on each lot or click <em>Pass</em>. Lots auto-resolve immediately when all contenders pass.</p>
-      <p><strong>4. Battle Verdict:</strong> Squads are ranked by composite power (OVR + tactical synergy) with MVP &amp; Best Value Steal awards.</p>
+      <div class="p-3.5 rounded-xl vw-surface-inset border border-amber-400/30 space-y-2">
+        <p class="font-mono text-[10px] font-extrabold uppercase tracking-[0.14em] text-amber-300">Mode 1 · Perfect Character (1v1)</p>
+        <p><strong>1. Create or Join a Room:</strong> Set your Captain Name, select <em>Perfect Character</em>, create or join a 1v1 room (or add <em>Shadow Bot</em>), pick Blitz (12s) or Default (20s) timer and All Anime or a single anime verse.</p>
+        <p><strong>2. 5 Rounds of Blind Stat Drafting:</strong> Both duelists roll a hero at the same time with stats hidden (use Common, Legendary &amp; Mythical aura cues). Lock your hero into one of your 5 one-time slots: <em>Strength, Speed, Abilities, IQ,</em> or <em>Durability</em>.</p>
+        <p><strong>3. 2 Dynamic Lifelines Per Match:</strong> Each player gets 2 random lifelines out of 4 per match—<strong>Reveal All</strong> (1-time reveal of your present rolled card, hidden again on next roll), <strong>See Best</strong> (highlights best open slot), <strong>Reroll</strong> (new hero), and <strong>Steal</strong> (take any opponent character into any open slot on your build, marked <em>STOLEN</em>).</p>
+        <p><strong>4. Showdown &amp; Verdict:</strong> Stats reveal one by one with a 5-point Radar chart. Highest stat clash score (e.g. <em>3-2</em>) wins; ties break on Average Score. Duels save locally for 24 hours.</p>
+      </div>
+      <div class="p-3.5 rounded-xl vw-surface-inset border border-cyan-400/30 space-y-2">
+        <p class="font-mono text-[10px] font-extrabold uppercase tracking-[0.14em] text-cyan-300">Mode 2 · Anime Auction Arena</p>
+        <p><strong>1. Create or Join a Room:</strong> Choose any of the 16 universes, team count, squad size, pool size, budget, timer, and Blind Bidding lots (0–3 or All), or fill empty seats with AI Bots.</p>
+        <p><strong>2. Live Bidding &amp; Pass:</strong> Bid sequentially or pass; teams without enough budget or with full squads auto-pass. Switch between <em>Squads</em>, <em>Arena</em>, <em>Logs</em>, and <em>Chat</em> on the bottom bar.</p>
+        <p><strong>3. Battle Verdict:</strong> Squads are ranked by composite power (OVR + tactical synergy) with MVP &amp; Best Value Steal awards and 24-hour local history.</p>
+      </div>
     `,
   },
   faq: {
@@ -4642,6 +4761,36 @@ window.openFooterInfo = (section) => {
 window.closeFooterInfo = () => {
   document.getElementById('footerInfoModal').classList.add('hidden');
 };
+
+const perfectModule = initPerfectCharacterModule({
+  UNIVERSES,
+  local,
+  getCurrentUser: () => currentUser,
+  ensureBackendReady,
+  readRoom,
+  writeRoom,
+  patchRoom,
+  mutateRoom,
+  subscribeToRoom,
+  showScreen,
+  showToast,
+  setBtnBusy,
+  triggerTapFeedback,
+  playTone,
+  escapeHtml,
+  renderCharacterAvatarHTML,
+  preloadUniversePortraits,
+  cryptoShuffle,
+  generateRoomId,
+  isRoomExpired,
+  isHost,
+  nowTime,
+  mergeRoomLogs,
+  setActivePlayerName,
+  loadTimedHistory,
+  formatRelativeAge,
+  vwIcon,
+});
 
 // -------------------------------------------------------------------------
 // 15. INITIALIZE ON WINDOW LOAD

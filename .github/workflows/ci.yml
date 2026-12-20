@@ -30,13 +30,17 @@ jobs:
           html = Path("verse_wars_multiverse_auction_arena.html").read_text(encoding="utf-8")
           css = Path("styles.css").read_text(encoding="utf-8")
           js_code = Path("app.js").read_text(encoding="utf-8")
+          perfect_code = Path("perfect.js").read_text(encoding="utf-8")
 
           assert len(css.strip()) > 0, "Expected non-empty styles.css"
           assert 'href="./styles.css"' in html, "Expected styles.css link in HTML"
           assert 'src="./app.js"' in html, "Expected app.js module script in HTML"
+          assert "perfect.js" in js_code, "Expected app.js to import perfect.js"
 
           Path("/tmp/main.mjs").write_text(js_code, encoding="utf-8")
           subprocess.run(["node", "--check", "/tmp/main.mjs"], check=True)
+          Path("/tmp/perfect.mjs").write_text(perfect_code, encoding="utf-8")
+          subprocess.run(["node", "--check", "/tmp/perfect.mjs"], check=True)
 
           # Verify 16 unique universes and 16 matching franchise credits
           u_block = js_code.split("const UNIVERSES = [", 1)[1].split("const ANILIST_MEDIA_IDS", 1)[0]
@@ -51,8 +55,10 @@ jobs:
           assert char_count == 384, f"Expected 384 characters, found {char_count}"
 
           required_ids = [
-              "welcomeScreen", "lobbyScreen", "auctionScreen", "verdictScreen",
-              "creditsScreen", "siteFooter", "roomExitConfirmModal", "footerInfoModal",
+              "welcomeScreen", "modeSelectStep", "lobbyScreen", "auctionScreen",
+              "verdictScreen", "perfectLobbyScreen", "perfectArenaScreen",
+              "perfectVerdictScreen", "creditsScreen", "siteFooter",
+              "roomExitConfirmModal", "footerInfoModal",
           ]
           missing = [i for i in required_ids if f'id="{i}"' not in html]
           assert not missing, f"Missing required IDs: {missing}"

@@ -185,6 +185,44 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(161, 161, 170, 0.5);
 }
+/* Perfect Character Rarity Auras */
+.perfect-aura-common {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+@keyframes fireAuraPulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(249, 115, 22, 0.35), inset 0 0 18px rgba(249, 115, 22, 0.16);
+    border-color: rgba(251, 146, 60, 0.78);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(249, 115, 22, 0.62), inset 0 0 26px rgba(251, 146, 60, 0.28);
+    border-color: rgba(253, 186, 116, 0.95);
+  }
+}
+.perfect-aura-legendary {
+  border: 1.5px solid rgba(251, 146, 60, 0.85);
+  animation: fireAuraPulse 1.6s ease-in-out infinite;
+}
+@keyframes lightningAuraPulse {
+  0%, 100% {
+    box-shadow: 0 0 22px rgba(168, 85, 247, 0.45), 0 0 42px rgba(192, 132, 252, 0.22), inset 0 0 20px rgba(168, 85, 247, 0.2);
+    border-color: rgba(192, 132, 252, 0.88);
+  }
+  35% {
+    box-shadow: 0 0 36px rgba(168, 85, 247, 0.82), 0 0 58px rgba(216, 180, 254, 0.38), inset 0 0 28px rgba(192, 132, 252, 0.34);
+    border-color: rgba(233, 213, 255, 1);
+  }
+  52% {
+    box-shadow: 0 0 16px rgba(147, 51, 234, 0.4), inset 0 0 14px rgba(168, 85, 247, 0.16);
+  }
+  70% {
+    box-shadow: 0 0 34px rgba(192, 132, 252, 0.78), 0 0 52px rgba(168, 85, 247, 0.35), inset 0 0 26px rgba(192, 132, 252, 0.3);
+  }
+}
+.perfect-aura-mythical {
+  border: 1.5px solid rgba(192, 132, 252, 0.92);
+  animation: lightningAuraPulse 1.25s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
