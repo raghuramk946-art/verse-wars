@@ -1148,26 +1148,38 @@
               <span class="font-mono text-[9px] font-bold uppercase tracking-wider text-zinc-400">Match Lifelines</span>
               <span class="font-mono text-[9px] text-zinc-500">2 Dynamic Options</span>
             </div>
-            <div id="perfectLifelineGrid" class="grid grid-cols-2 gap-2">
+            <div id="perfectLifelineGrid" class="grid grid-cols-2 gap-2.5">
               <button type="button" id="lifelineRevealBtn" onclick="usePerfectLifeline('revealAll')"
-                class="hidden vw-btn vw-btn-secondary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-1.5">
-                <span class="truncate">Reveal All</span>
-                <span id="lifelineRevealCount" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-cyan-400/15 text-cyan-300 shrink-0">1</span>
+                class="hidden vw-btn py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/75 text-cyan-100 shadow-[0_8px_20px_-8px_rgba(34,211,238,0.65)] disabled:opacity-35 disabled:grayscale">
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-3.5 h-3.5 text-cyan-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <span class="truncate">Reveal All</span>
+                </span>
+                <span id="lifelineRevealCount" class="font-mono text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-cyan-400 text-zinc-950 shrink-0">1</span>
               </button>
               <button type="button" id="lifelineBestBtn" onclick="usePerfectLifeline('seeBest')"
-                class="hidden vw-btn vw-btn-secondary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-1.5">
-                <span class="truncate">See Best</span>
-                <span id="lifelineBestCount" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-400/15 text-emerald-300 shrink-0">1</span>
+                class="hidden vw-btn py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/75 text-emerald-100 shadow-[0_8px_20px_-8px_rgba(16,185,129,0.65)] disabled:opacity-35 disabled:grayscale">
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 3l1.9 4.7L18.5 9.5l-4.6 1.8L12 16l-1.9-4.7L5.5 9.5l4.6-1.8L12 3z"/></svg>
+                  <span class="truncate">See Best</span>
+                </span>
+                <span id="lifelineBestCount" class="font-mono text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-400 text-zinc-950 shrink-0">1</span>
               </button>
               <button type="button" id="lifelineRerollBtn" onclick="usePerfectLifeline('reroll')"
-                class="hidden vw-btn vw-btn-secondary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-1.5">
-                <span class="truncate">Reroll</span>
-                <span id="lifelineRerollCount" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 shrink-0">1</span>
+                class="hidden vw-btn py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/80 text-amber-100 shadow-[0_8px_20px_-8px_rgba(245,158,11,0.65)] disabled:opacity-35 disabled:grayscale">
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                  <span class="truncate">Reroll</span>
+                </span>
+                <span id="lifelineRerollCount" class="font-mono text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 shrink-0">1</span>
               </button>
               <button type="button" id="lifelineStealBtn" onclick="usePerfectLifeline('steal')"
-                class="hidden vw-btn vw-btn-secondary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-1.5">
-                <span class="truncate">Steal</span>
-                <span id="lifelineStealCount" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 shrink-0">1</span>
+                class="hidden vw-btn py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 bg-violet-500/25 hover:bg-violet-500/35 border border-violet-400/80 text-violet-100 shadow-[0_8px_20px_-8px_rgba(139,92,246,0.7)] disabled:opacity-35 disabled:grayscale">
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-3.5 h-3.5 text-violet-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <span class="truncate">Steal</span>
+                </span>
+                <span id="lifelineStealCount" class="font-mono text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-violet-400 text-zinc-950 shrink-0">1</span>
               </button>
             </div>
           </div>
