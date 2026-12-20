@@ -552,6 +552,7 @@ export function initPerfectCharacterModule(ctx) {
         auction: {
           isPaused: false,
           currentBidHalf: 0,
+          activeSerial: 0,
           perfect: {
             round: 1,
             phase: 'LOBBY',
@@ -705,6 +706,7 @@ export function initPerfectCharacterModule(ctx) {
       auction: {
         isPaused: false,
         currentBidHalf: 0,
+        activeSerial: 0,
         perfect: {
           round: 1,
           phase: 'ACTIVE',
@@ -1210,6 +1212,7 @@ export function initPerfectCharacterModule(ctx) {
           teams: nextTeams,
           auction: {
             ...room.auction,
+            activeSerial: room.auction?.activeSerial ?? 0,
             perfect: {
               round: nextRound,
               phase: 'ACTIVE',
@@ -1225,6 +1228,7 @@ export function initPerfectCharacterModule(ctx) {
     // Round 5 complete -> Showdown!
     const nextAuction = {
       ...room.auction,
+      activeSerial: room.auction?.activeSerial ?? 0,
       perfect: {
         ...room.auction.perfect,
         phase: 'SHOWDOWN',
