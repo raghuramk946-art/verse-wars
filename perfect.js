@@ -1313,10 +1313,13 @@ export function initPerfectCharacterModule(ctx) {
         if (local.roomData) renderPerfectArena(local.roomData);
       } else if (res.reason === 'not_player') {
         showToast('Could not match your player slot — try rejoining the room.', 'error');
+      } else if (res.reason === 'missing_card') {
+        showToast('Rolled card missing — please wait a second and tap again.', 'error');
       }
     } catch (err) {
       console.error('[VW] Place slot error:', err);
-      showToast('Failed to place character — please tap again.', 'error');
+      const detail = err?.code || err?.message || '';
+      showToast(detail ? `Failed to place (${detail}) — tap again.` : 'Failed to place character — please tap again.', 'error');
     } finally {
       pLocal.placeInFlight = false;
     }
@@ -1523,7 +1526,8 @@ export function initPerfectCharacterModule(ctx) {
       }
     } catch (err) {
       console.error('[VW] Execute steal error:', err);
-      showToast('Failed to complete steal — please try again.', 'error');
+      const detail = err?.code || err?.message || '';
+      showToast(detail ? `Failed to complete steal (${detail}) — try again.` : 'Failed to complete steal — please try again.', 'error');
     } finally {
       pLocal.placeInFlight = false;
     }

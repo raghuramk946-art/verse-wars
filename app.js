@@ -125,23 +125,36 @@ async function mutateRoom(roomId, mutatorFn) {
   if (!roomId) return { applied: false, reason: 'no_room' };
   if (useFirebase && db && fbSdk) {
     const ref = fbSdk.doc(db, 'rooms', roomId);
-    let outcome = { applied: false };
-    await fbSdk.runTransaction(db, async (tx) => {
-      const snap = await tx.get(ref);
-      if (!snap.exists()) {
-        outcome = { applied: false, reason: 'not_found' };
-        return;
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      let outcome = { applied: false };
+      try {
+        await fbSdk.runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) {
+            outcome = { applied: false, reason: 'not_found' };
+            return;
+          }
+          const current = snap.data();
+          const result = mutatorFn(current);
+          if (!result || !result.patch) {
+            outcome = { applied: false, reason: result?.reason || 'rejected' };
+            return;
+          }
+          tx.update(ref, result.patch);
+          outcome = { applied: true, data: result.meta };
+        });
+        return outcome;
+      } catch (err) {
+        const code = String(err?.code || '');
+        const retryable = code.includes('aborted') || code.includes('failed-precondition') || code.includes('unavailable');
+        if (retryable && attempt < maxAttempts) {
+          await new Promise(r => setTimeout(r, 120 + Math.floor(Math.random() * 140)));
+          continue;
+        }
+        throw err;
       }
-      const current = snap.data();
-      const result = mutatorFn(current);
-      if (!result || !result.patch) {
-        outcome = { applied: false, reason: result?.reason || 'rejected' };
-        return;
-      }
-      tx.update(ref, result.patch);
-      outcome = { applied: true, data: result.meta };
-    });
-    return outcome;
+    }
   }
   const existing = await readRoom(roomId);
   if (!existing) return { applied: false, reason: 'not_found' };
