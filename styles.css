@@ -202,6 +202,7 @@ body {
 .perfect-aura-legendary {
   border: 1.5px solid rgba(251, 146, 60, 0.85);
   animation: fireAuraPulse 1.6s ease-in-out infinite;
+  will-change: box-shadow;
 }
 @keyframes lightningAuraPulse {
   0%, 100% {
@@ -222,6 +223,11 @@ body {
 .perfect-aura-mythical {
   border: 1.5px solid rgba(192, 132, 252, 0.92);
   animation: lightningAuraPulse 1.25s ease-in-out infinite;
+  will-change: box-shadow;
+}
+#matchHistoryList,
+#perfectMatchHistoryList {
+  contain: layout style;
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -1,4 +1,4 @@
-import { initPerfectCharacterModule } from './perfect.js';
+import { initPerfectCharacterModule } from './perfect.js?v=20261221b';
 
 // -------------------------------------------------------------------------
 // 1. MULTIPLAYER STORAGE LAYER (Firebase Firestore + Local/Broadcast Fallback)
@@ -1145,6 +1145,7 @@ function renderCharacterAvatarHTML(char, sizeClass = 'w-7 h-7', textClass = 'tex
     return `
       <div class="${sizeClass} rounded-full overflow-hidden bg-[#141820] border border-white/[0.14] shrink-0 relative">
         <img src="${escapeHtml(url)}" alt="${escapeHtml(char.name)}" referrerpolicy="no-referrer"
+          loading="lazy" decoding="async"
           onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
           class="w-full h-full object-cover object-top" />
         <div style="display:none" class="w-full h-full items-center justify-center bg-[#181C26] font-bold ${textClass} text-cyan-300">
@@ -3488,6 +3489,12 @@ function ensureAuctionWatchdog() {
 
 function startTimerLoop() {
   stopTimerLoop();
+  const timerText = document.getElementById('auctionTimerText');
+  const timerBar = document.getElementById('auctionTimerBar');
+  let lastNextLabel = '';
+  let lastTimerLabel = '';
+  let lastDangerState = null;
+  let lastBarWidth = '';
   const tick = () => {
     local.timerRAF = null;
     const room = local.roomData;
@@ -3499,8 +3506,12 @@ function startTimerLoop() {
       const remaining = auction.isPaused
         ? auction.pausedRemainingMs
         : Math.max(0, targetTransitionEnd - Date.now());
-      const nextEl = document.getElementById('lotNextCountdownText');
-      if (nextEl) nextEl.textContent = `Next lot starting in ${(remaining / 1000).toFixed(1)}s...`;
+      const nextLabel = `Next lot starting in ${(remaining / 1000).toFixed(1)}s...`;
+      if (nextLabel !== lastNextLabel) {
+        lastNextLabel = nextLabel;
+        const nextEl = document.getElementById('lotNextCountdownText');
+        if (nextEl) nextEl.textContent = nextLabel;
+      }
 
       if (!auction.isPaused && remaining <= 0 && canRunFailoverAction(room, targetTransitionEnd) && !local.hostResolving) {
         hostAdvanceToNextLot().catch((err) => handleFailoverError(err, 'Timer loop advance')).finally(() => {
@@ -3520,17 +3531,29 @@ function startTimerLoop() {
       ? auction.pausedRemainingMs
       : Math.max(0, targetTimerEnd - Date.now());
 
-    const timerText = document.getElementById('auctionTimerText');
-    const timerBar = document.getElementById('auctionTimerBar');
-    if (timerText) {
-      timerText.textContent = `${(remaining / 1000).toFixed(1)}s`;
-      timerText.classList.toggle('text-rose-400', remaining <= 3000);
-      timerText.classList.toggle('text-cyan-300', remaining > 3000);
+    const timerLabel = `${(remaining / 1000).toFixed(1)}s`;
+    const isDanger = remaining <= 3000;
+    if (timerText && timerLabel !== lastTimerLabel) {
+      lastTimerLabel = timerLabel;
+      timerText.textContent = timerLabel;
+    }
+    if (isDanger !== lastDangerState) {
+      lastDangerState = isDanger;
+      if (timerText) {
+        timerText.classList.toggle('text-rose-400', isDanger);
+        timerText.classList.toggle('text-cyan-300', !isDanger);
+      }
+      if (timerBar) {
+        timerBar.classList.toggle('bg-rose-500', isDanger);
+        timerBar.classList.toggle('bg-cyan-400', !isDanger);
+      }
     }
     if (timerBar) {
-      timerBar.style.width = `${Math.min(100, (remaining / totalMs) * 100)}%`;
-      timerBar.classList.toggle('bg-rose-500', remaining <= 3000);
-      timerBar.classList.toggle('bg-cyan-400', remaining > 3000);
+      const widthPct = `${Math.min(100, (remaining / totalMs) * 100).toFixed(1)}%`;
+      if (widthPct !== lastBarWidth) {
+        lastBarWidth = widthPct;
+        timerBar.style.width = widthPct;
+      }
     }
 
     const wholeSec = Math.ceil(remaining / 1000);
@@ -5007,9 +5030,6 @@ async function initVerseWarsApp() {
   if (!savedRoomId && window.location.hash === '#credits') {
     openCreditsPage();
   }
-
-  // Pre-warm superhero dataset in background
-  getSuperheroDataset();
 }
 
 if (document.readyState === 'loading') {

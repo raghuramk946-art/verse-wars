@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VERSE WARS — Multiverse Auction Arena</title>
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="dns-prefetch" href="https://graphql.anilist.co" />
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+  <link rel="modulepreload" href="./app.js" />
+  <link rel="modulepreload" href="./perfect.js?v=20261221b" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Bebas Neue (Display), Inter (UI), JetBrains Mono (Numbers/Timers) -->
@@ -1127,13 +1133,13 @@
 
       <!-- Symmetrical 3-Column 1v1 Duel Layout -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <!-- Left Side Stat Column: Your Build (5 Open/Locked Slots) -->
-        <div class="lg:col-span-3 vw-surface rounded-xl p-4 space-y-2.5">
+        <!-- Left Side Stat Column: Your Build (1 Top + 2x2 Grid Slots) -->
+        <div class="lg:col-span-3 vw-surface rounded-xl p-3 sm:p-3.5 space-y-2.5">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-2">
             <span id="perfectLeftHeader" class="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300 truncate">YOUR BUILD</span>
             <span id="perfectLeftAvgBadge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">AVG ??</span>
           </div>
-          <div id="perfectLeftSlots" class="space-y-2"></div>
+          <div id="perfectLeftSlots" class="grid grid-cols-2 gap-2"></div>
         </div>
 
         <!-- Center Column: Two Rolled Cards + Tactical Lifeline Bar -->
@@ -1185,13 +1191,13 @@
           </div>
         </div>
 
-        <!-- Right Side Stat Column: Opponent Build (5 Slots) -->
-        <div class="lg:col-span-3 vw-surface rounded-xl p-4 space-y-2.5">
+        <!-- Right Side Stat Column: Opponent Build (1 Top + 2x2 Grid Slots) -->
+        <div class="lg:col-span-3 vw-surface rounded-xl p-3 sm:p-3.5 space-y-2.5">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-2">
             <span id="perfectRightHeader" class="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-300 truncate">OPPONENT</span>
             <span id="perfectRightAvgBadge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">AVG ??</span>
           </div>
-          <div id="perfectRightSlots" class="space-y-2"></div>
+          <div id="perfectRightSlots" class="grid grid-cols-2 gap-2"></div>
         </div>
       </div>
     </section>

@@ -888,7 +888,8 @@ export function initPerfectCharacterModule(ctx) {
   }
 
   function renderStatSlotColumn(team, isLeftSide, round, isRolling, canPlace, seeBestStatKey, stealUi) {
-    return PERFECT_STATS.map(st => {
+    return PERFECT_STATS.map((st, idx) => {
+      const spanClass = idx === 0 ? 'col-span-2' : '';
       const filled = team?.slots?.[st.key] || null;
       const isBest = Boolean(!filled && canPlace && seeBestStatKey === st.key);
       const canSelectOpp = Boolean(!isLeftSide && filled && stealUi?.canSelectOpp);
@@ -901,31 +902,26 @@ export function initPerfectCharacterModule(ctx) {
           : '';
         return `
           <${canSelectOpp ? 'button type="button"' : 'div'} ${tag}
-            class="w-full text-left p-2.5 rounded-xl vw-surface-inset border ${
+            class="${spanClass} w-full text-left p-2.5 rounded-xl vw-surface-inset border ${
               isStealTarget
                 ? 'border-violet-300 bg-violet-500/30 ring-2 ring-violet-400/70 cursor-pointer'
                 : (canSelectOpp
                   ? 'border-violet-400/80 bg-violet-500/15 hover:bg-violet-500/25 cursor-pointer animate-pulse-fast'
                   : 'border-white/[0.1]')
-            } flex items-center justify-between gap-2 transition">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-zinc-400 shrink-0">${st.icon}</span>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <p class="font-mono text-[9px] uppercase tracking-wider text-zinc-400">${st.label}</p>
-                  ${filled.stolen ? STOLEN_TAG_HTML : ''}
-                </div>
-                <div class="flex items-center gap-1.5 mt-0.5">
-                  ${renderCharacterAvatarHTML(filled.char, 'w-5 h-5', 'text-[8px]')}
-                  <span class="text-xs font-bold text-zinc-100 truncate">${escapeHtml(filled.char?.name || '')}</span>
-                </div>
+            } flex items-center justify-between gap-2.5 transition">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <span class="text-zinc-400 shrink-0">${st.icon}</span>
+                <p class="font-mono text-[9px] uppercase tracking-wider text-zinc-400 truncate">${st.label}</p>
+                ${filled.stolen ? STOLEN_TAG_HTML : ''}
+                ${canSelectOpp
+                  ? `<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-extrabold uppercase ${isStealTarget ? 'bg-amber-400 text-zinc-950' : 'bg-violet-500 text-white'}">${isStealTarget ? 'SELECTED' : 'STEAL'}</span>`
+                  : ''}
               </div>
+              <p class="text-xs font-bold text-zinc-100 truncate">${escapeHtml(filled.char?.name || '')}</p>
+              <p class="font-mono text-[9px] text-zinc-500 uppercase tracking-wider">LOCKED</p>
             </div>
-            <div class="text-right shrink-0">
-              ${canSelectOpp
-                ? `<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-extrabold uppercase ${isStealTarget ? 'bg-amber-400 text-zinc-950' : 'bg-violet-500 text-white'}">${isStealTarget ? 'SELECTED' : 'STEAL'}</span>`
-                : '<span class="font-mono text-[10px] text-zinc-500">LOCKED</span>'}
-            </div>
+            ${renderCharacterAvatarHTML(filled.char, 'w-12 h-12 !rounded-xl shrink-0', 'text-xs')}
           </${canSelectOpp ? 'button' : 'div'}>
         `;
       }
@@ -936,7 +932,7 @@ export function initPerfectCharacterModule(ctx) {
           : (canPlace ? `onclick="placePerfectSlot('${st.key}')"` : 'disabled');
         return `
           <button type="button" ${clickHandler}
-            class="w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${
+            class="${spanClass} w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${
               canPlaceStolenHere
                 ? 'bg-violet-500/20 hover:bg-violet-500/30 border-violet-400/80 shadow-[0_0_16px_rgba(139,92,246,0.25)] cursor-pointer'
                 : (isBest
@@ -946,13 +942,13 @@ export function initPerfectCharacterModule(ctx) {
                     : 'bg-[#0B0D12] border-white/[0.06] opacity-55 cursor-default'))
             }">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="${canPlaceStolenHere ? 'text-violet-300' : (isBest ? 'text-emerald-300' : 'text-cyan-400')}">${st.icon}</span>
+              <span class="shrink-0 ${canPlaceStolenHere ? 'text-violet-300' : (isBest ? 'text-emerald-300' : 'text-cyan-400')}">${st.icon}</span>
               <div class="min-w-0">
-                <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-200">${st.label}</p>
-                <p class="text-[11px] truncate ${canPlaceStolenHere ? 'text-violet-200 font-bold' : (isBest ? 'text-emerald-300 font-bold' : 'text-zinc-400')}">${
+                <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-200 truncate">${st.label}</p>
+                <p class="text-[10px] truncate ${canPlaceStolenHere ? 'text-violet-200 font-bold' : (isBest ? 'text-emerald-300 font-bold' : 'text-zinc-400')}">${
                   canPlaceStolenHere
-                    ? `STEAL HERE — Place ${escapeHtml(stealUi.targetCharName || '')}`
-                    : (isBest ? 'BEST FIT — Place here' : 'Place here')
+                    ? `STEAL HERE — ${escapeHtml(stealUi.targetCharName || '')}`
+                    : (isBest ? 'BEST FIT' : 'Place here')
                 }</p>
               </div>
             </div>
@@ -962,15 +958,15 @@ export function initPerfectCharacterModule(ctx) {
       }
 
       return `
-        <div class="w-full p-2.5 rounded-xl vw-surface-inset border border-dashed border-white/[0.08] flex items-center justify-between gap-2 opacity-65">
-          <div class="flex items-center gap-2">
-            <span class="text-zinc-500">${st.icon}</span>
-            <div>
-              <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-400">${st.label}</p>
-              <p class="text-[11px] text-zinc-500">Open</p>
+        <div class="${spanClass} w-full p-2.5 rounded-xl vw-surface-inset border border-dashed border-white/[0.08] flex items-center justify-between gap-2 opacity-65">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-zinc-500 shrink-0">${st.icon}</span>
+            <div class="min-w-0">
+              <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-400 truncate">${st.label}</p>
+              <p class="text-[10px] text-zinc-500">Open</p>
             </div>
           </div>
-          <span class="font-mono text-[10px] text-zinc-600">—</span>
+          <span class="font-mono text-[10px] text-zinc-600 shrink-0">—</span>
         </div>
       `;
     }).join('');
@@ -1205,6 +1201,10 @@ export function initPerfectCharacterModule(ctx) {
       cancelAnimationFrame(pLocal.timerRAF);
       pLocal.timerRAF = null;
     }
+    const timerEl = document.getElementById('perfectTimerText');
+    const statusBannerEl = document.getElementById('perfectStatusBanner');
+    let lastTimerLabel = '';
+    let lastDanger = null;
     const tick = () => {
       pLocal.timerRAF = null;
       const latest = local.roomData;
@@ -1214,12 +1214,19 @@ export function initPerfectCharacterModule(ctx) {
 
       const now = Date.now();
       const isRolling = isRoundRolling(latest, perf);
-      const timerEl = document.getElementById('perfectTimerText');
       const remMs = Math.max(0, pLocal.localRoundEndMs - now);
+      const nextLabel = isRolling ? 'ROLL' : `${(remMs / 1000).toFixed(1)}s`;
+      const isDanger = !isRolling && remMs <= 4000;
       if (timerEl) {
-        timerEl.textContent = isRolling ? 'ROLL' : `${(remMs / 1000).toFixed(1)}s`;
-        timerEl.classList.toggle('text-rose-400', !isRolling && remMs <= 4000);
-        timerEl.classList.toggle('text-cyan-300', isRolling || remMs > 4000);
+        if (nextLabel !== lastTimerLabel) {
+          lastTimerLabel = nextLabel;
+          timerEl.textContent = nextLabel;
+        }
+        if (isDanger !== lastDanger) {
+          lastDanger = isDanger;
+          timerEl.classList.toggle('text-rose-400', isDanger);
+          timerEl.classList.toggle('text-cyan-300', !isDanger);
+        }
       }
 
       const round = perf.round || 1;
@@ -1230,7 +1237,7 @@ export function initPerfectCharacterModule(ctx) {
       }
 
       // Re-render once roll animation window finishes
-      if (!isRolling && document.getElementById('perfectStatusBanner')?.textContent === 'ROLLING...') {
+      if (!isRolling && statusBannerEl?.textContent === 'ROLLING...') {
         renderPerfectArena(latest);
         return;
       }
