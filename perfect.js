@@ -115,12 +115,22 @@ const STOLEN_TAG_HTML = '<span class="px-1.5 py-0.5 rounded font-mono text-[8px]
 
 export const ALL_LIFELINE_KEYS = ['revealAll', 'seeBest', 'reroll', 'steal'];
 
-export function pickMatchLifelines(shuffleFn) {
-  const ordered = typeof shuffleFn === 'function' ? shuffleFn([...ALL_LIFELINE_KEYS]) : [...ALL_LIFELINE_KEYS];
-  const map = {};
-  for (const key of ordered.slice(0, 2)) {
-    map[key] = 1;
+export function pickMatchLifelines(shuffleFn, excludeMap = null) {
+  const excludedKeys = excludeMap && typeof excludeMap === 'object' ? new Set(Object.keys(excludeMap)) : null;
+  const isSameSet = (pair) =>
+    Boolean(excludedKeys && pair.length === excludedKeys.size && pair.every(k => excludedKeys.has(k)));
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const ordered = typeof shuffleFn === 'function' ? shuffleFn([...ALL_LIFELINE_KEYS]) : [...ALL_LIFELINE_KEYS];
+    const candidate = ordered.slice(0, 2);
+    if (!isSameSet(candidate)) {
+      const map = {};
+      for (const key of candidate) map[key] = 1;
+      return map;
+    }
   }
+  const fallback = ALL_LIFELINE_KEYS.filter(k => !excludedKeys?.has(k)).slice(0, 2);
+  const map = {};
+  for (const key of fallback) map[key] = 1;
   return map;
 }
 
@@ -153,7 +163,10 @@ export function initPerfectCharacterModule(ctx) {
     loadTimedHistory,
     formatRelativeAge,
     vwIcon,
+    rollDurationMs,
   } = ctx;
+
+  const ROLL_DURATION_MS = Number.isFinite(rollDurationMs) ? Math.max(0, rollDurationMs) : 1150;
 
   const PERFECT_HISTORY_KEY = 'vw_perfect_history_v1';
   const PERFECT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -356,6 +369,16 @@ export function initPerfectCharacterModule(ctx) {
     showdownInterval: null,
     showdownStep: 0,
     preloadedMatchId: '',
+    roundClockSig: '',
+    localRollEndMs: 0,
+    localRoundEndMs: 0,
+    timeoutSelfSig: '',
+    timeoutHostSig: '',
+    advanceSentSig: '',
+    placeInFlight: false,
+    lastLeftSlotsSig: '',
+    lastRightSlotsSig: '',
+    lastCenterSig: '',
   };
 
   function showPerfectJoinError(msg) {
@@ -390,6 +413,42 @@ export function initPerfectCharacterModule(ctx) {
     pLocal.showdownMatchId = '';
     pLocal.showdownStep = 0;
     pLocal.preloadedMatchId = '';
+    pLocal.roundClockSig = '';
+    pLocal.localRollEndMs = 0;
+    pLocal.localRoundEndMs = 0;
+    pLocal.timeoutSelfSig = '';
+    pLocal.timeoutHostSig = '';
+    pLocal.advanceSentSig = '';
+    pLocal.placeInFlight = false;
+    pLocal.lastLeftSlotsSig = '';
+    pLocal.lastRightSlotsSig = '';
+    pLocal.lastCenterSig = '';
+  }
+
+  function syncLocalRoundClock(room, perf) {
+    const round = perf?.round || 1;
+    const sig = `${room.matchId || room.roomId}_${round}`;
+    if (pLocal.roundClockSig === sig) return;
+    pLocal.roundClockSig = sig;
+    pLocal.timeoutSelfSig = '';
+    pLocal.timeoutHostSig = '';
+    pLocal.advanceSentSig = '';
+    pLocal.placeInFlight = false;
+    pLocal.lastLeftSlotsSig = '';
+    pLocal.lastRightSlotsSig = '';
+    pLocal.lastCenterSig = '';
+    const now = Date.now();
+    const timerSec = Number(room.rules?.roundTimerSeconds) || 20;
+    const serverSpan = (Number(perf.roundEndsAt) || 0) - (Number(perf.roundStartedAt) || 0);
+    const totalDuration = serverSpan >= 5000 ? serverSpan : (ROLL_DURATION_MS + timerSec * 1000);
+    pLocal.localRollEndMs = now + ROLL_DURATION_MS;
+    pLocal.localRoundEndMs = now + (ROLL_DURATION_MS > 0 ? totalDuration : timerSec * 1000);
+  }
+
+  function isRoundRolling(room, perf) {
+    if (!perf || perf.phase === 'SHOWDOWN') return false;
+    syncLocalRoundClock(room, perf);
+    return Date.now() < pLocal.localRollEndMs;
   }
 
   function preloadPerfectPoolPortraits(room) {
@@ -448,6 +507,8 @@ export function initPerfectCharacterModule(ctx) {
         verseFilter: 'all_anime',
         universeId: 'naruto',
       };
+      const p1InitLifelines = pickMatchLifelines(cryptoShuffle);
+      const p2InitLifelines = pickMatchLifelines(cryptoShuffle, p1InitLifelines);
       const newRoom = {
         roomId,
         hostUid: user.uid,
@@ -465,7 +526,7 @@ export function initPerfectCharacterModule(ctx) {
             captainName: local.playerName,
             isAI: false,
             slots: emptyPerfectSlots(),
-            lifelines: pickMatchLifelines(cryptoShuffle),
+            lifelines: p1InitLifelines,
             revealActive: false,
             revealRound: null,
             revealCardIndex: null,
@@ -479,7 +540,7 @@ export function initPerfectCharacterModule(ctx) {
             captainName: null,
             isAI: false,
             slots: emptyPerfectSlots(),
-            lifelines: pickMatchLifelines(cryptoShuffle),
+            lifelines: p2InitLifelines,
             revealActive: false,
             revealRound: null,
             revealCardIndex: null,
@@ -623,10 +684,12 @@ export function initPerfectCharacterModule(ctx) {
     const roundTimerSeconds = Number(rules.roundTimerSeconds) || 20;
     const pool = buildPerfectPoolEntries(UNIVERSES, rules.verseFilter || 'all_anime', cryptoShuffle);
     const now = Date.now();
+    const p1Lifelines = pickMatchLifelines(cryptoShuffle);
+    const p2Lifelines = pickMatchLifelines(cryptoShuffle, p1Lifelines);
     const teams = (room.teams || []).map((t, idx) => ({
       ...t,
       slots: emptyPerfectSlots(),
-      lifelines: pickMatchLifelines(cryptoShuffle),
+      lifelines: idx === 0 ? p1Lifelines : p2Lifelines,
       revealActive: false,
       revealRound: null,
       revealCardIndex: null,
@@ -911,8 +974,7 @@ export function initPerfectCharacterModule(ctx) {
     preloadPerfectPoolPortraits(room);
     const rules = room.rules || {};
     const round = perf.round || 1;
-    const now = Date.now();
-    const isRolling = now < ((perf.roundStartedAt || 0) + 1150);
+    const isRolling = isRoundRolling(room, perf);
 
     document.getElementById('perfectModeBadge').textContent = rules.mode === 'BLITZ' ? 'BLITZ MODE' : 'DEFAULT MODE';
     document.getElementById('perfectRoundText').textContent = `Round ${round} / 5`;
@@ -990,16 +1052,48 @@ export function initPerfectCharacterModule(ctx) {
     document.getElementById('perfectLeftAvgBadge').textContent = 'AVG ??';
     document.getElementById('perfectRightAvgBadge').textContent = 'AVG ??';
 
-    document.getElementById('perfectLeftSlots').innerHTML = renderStatSlotColumn(leftTeam, true, round, isRolling, canPlace, seeBestKey, stealUi);
-    document.getElementById('perfectRightSlots').innerHTML = renderStatSlotColumn(rightTeam, false, round, isRolling, false, null, stealUi);
+    const leftSlotsEl = document.getElementById('perfectLeftSlots');
+    const rightSlotsEl = document.getElementById('perfectRightSlots');
+    const centerDuelEl = document.getElementById('perfectCenterDuel');
 
-    document.getElementById('perfectCenterDuel').innerHTML = `
-      ${renderDuelCardHTML(leftTeam, leftCard, myIdx >= 0, isRolling, revealLeftCard, leftPlaced)}
-      <div class="sm:col-span-1 flex items-center justify-center py-1">
-        <span class="w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/45 flex items-center justify-center font-display text-xl text-amber-300 shadow-lg">VS</span>
-      </div>
-      ${renderDuelCardHTML(rightTeam, rightCard, false, isRolling, false, rightPlaced)}
-    `;
+    const leftSig = JSON.stringify({
+      round, myIdx, isRolling, leftPlaced,
+      slots: leftTeam?.slots,
+      seeBestKey,
+      stealTarget: stealUi.canPlaceMine ? stealUi.targetKey : null,
+      stealChar: stealUi.canPlaceMine ? stealUi.targetCharName : '',
+    });
+    if (leftSlotsEl && (pLocal.lastLeftSlotsSig !== leftSig || !leftSlotsEl.innerHTML)) {
+      pLocal.lastLeftSlotsSig = leftSig;
+      leftSlotsEl.innerHTML = renderStatSlotColumn(leftTeam, true, round, isRolling, canPlace, seeBestKey, stealUi);
+    }
+
+    const rightSig = JSON.stringify({
+      round, isRolling,
+      slots: rightTeam?.slots,
+      canSelectOpp: stealUi.canSelectOpp,
+      targetKey: stealUi.targetKey,
+    });
+    if (rightSlotsEl && (pLocal.lastRightSlotsSig !== rightSig || !rightSlotsEl.innerHTML)) {
+      pLocal.lastRightSlotsSig = rightSig;
+      rightSlotsEl.innerHTML = renderStatSlotColumn(rightTeam, false, round, isRolling, false, null, stealUi);
+    }
+
+    const centerSig = JSON.stringify({
+      round, myIdx, isRolling, revealLeftCard, leftPlaced, rightPlaced,
+      leftCardId: leftCard?.id || null,
+      rightCardId: rightCard?.id || null,
+    });
+    if (centerDuelEl && (pLocal.lastCenterSig !== centerSig || !centerDuelEl.innerHTML)) {
+      pLocal.lastCenterSig = centerSig;
+      centerDuelEl.innerHTML = `
+        ${renderDuelCardHTML(leftTeam, leftCard, myIdx >= 0, isRolling, revealLeftCard, leftPlaced)}
+        <div class="sm:col-span-1 flex items-center justify-center py-1">
+          <span class="w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/45 flex items-center justify-center font-display text-xl text-amber-300 shadow-lg">VS</span>
+        </div>
+        ${renderDuelCardHTML(rightTeam, rightCard, false, isRolling, false, rightPlaced)}
+      `;
+    }
 
     // Tactical Lifeline Bar (show only this player's 2 dynamically dealt options for the current match)
     const lifelines = leftTeam?.lifelines || {};
@@ -1031,6 +1125,9 @@ export function initPerfectCharacterModule(ctx) {
       lifelineGrid.classList.toggle('sm:grid-cols-4', visibleCount > 2);
     }
 
+    if (leftPlaced && rightPlaced && (room.teams || []).length >= 2) {
+      advanceCompletedRoundIfNeeded(room);
+    }
     startPerfectTimerLoop(room);
     schedulePerfectBotMove(room);
   }
@@ -1048,25 +1145,39 @@ export function initPerfectCharacterModule(ctx) {
       if (!perf || perf.phase === 'SHOWDOWN') return;
 
       const now = Date.now();
-      const rollMs = 1150;
-      const isRolling = now < ((perf.roundStartedAt || 0) + rollMs);
+      const isRolling = isRoundRolling(latest, perf);
       const timerEl = document.getElementById('perfectTimerText');
-      const remMs = Math.max(0, (perf.roundEndsAt || 0) - now);
+      const remMs = Math.max(0, pLocal.localRoundEndMs - now);
       if (timerEl) {
         timerEl.textContent = isRolling ? 'ROLL' : `${(remMs / 1000).toFixed(1)}s`;
         timerEl.classList.toggle('text-rose-400', !isRolling && remMs <= 4000);
         timerEl.classList.toggle('text-cyan-300', isRolling || remMs > 4000);
       }
 
-      // Re-render once roll animation window crosses 1150ms
+      const round = perf.round || 1;
+      const bothDone = (latest.teams || []).length >= 2 && (latest.teams || []).every(t => (t.placedRounds || []).includes(round));
+      if (bothDone) {
+        advanceCompletedRoundIfNeeded(latest);
+        return;
+      }
+
+      // Re-render once roll animation window finishes
       if (!isRolling && document.getElementById('perfectStatusBanner')?.textContent === 'ROLLING...') {
         renderPerfectArena(latest);
         return;
       }
 
       if (!isRolling && remMs <= 0) {
-        autoResolvePerfectRoundTimeout(latest);
-        return;
+        const sig = `${latest.matchId || latest.roomId}_${round}`;
+        if (pLocal.timeoutSelfSig !== sig) {
+          pLocal.timeoutSelfSig = sig;
+          autoResolvePerfectRoundTimeout(latest, false);
+        }
+        if (isHost() && now >= pLocal.localRoundEndMs + 2500 && pLocal.timeoutHostSig !== sig) {
+          pLocal.timeoutHostSig = sig;
+          autoResolvePerfectRoundTimeout(latest, true);
+          return;
+        }
       }
 
       pLocal.timerRAF = requestAnimationFrame(tick);
@@ -1130,48 +1241,80 @@ export function initPerfectCharacterModule(ctx) {
     };
   }
 
+  async function advanceCompletedRoundIfNeeded(room) {
+    const perf = room?.auction?.perfect;
+    if (!perf || perf.phase === 'SHOWDOWN') return;
+    const round = perf.round;
+    const sig = `${room.matchId || room.roomId}_${round}`;
+    if (pLocal.advanceSentSig === sig) return;
+    const bothPlaced = (room.teams || []).length >= 2 && (room.teams || []).every(t => (t.placedRounds || []).includes(round));
+    if (!bothPlaced) return;
+    pLocal.advanceSentSig = sig;
+    try {
+      await mutateRoom(local.roomId, (latest) => {
+        const lp = latest.auction?.perfect;
+        if (!lp || lp.round !== round || lp.phase === 'SHOWDOWN') return { reason: 'stale' };
+        return applyRoundProgression(latest, latest.teams, round);
+      });
+    } catch (err) {
+      pLocal.advanceSentSig = '';
+      console.error('[VW] Advance round error:', err);
+    }
+  }
+
   window.placePerfectSlot = async (statKey) => {
     const room = local.roomData;
     const user = getCurrentUser();
     if (!room || !user || room.status !== 'AUCTION' || room.rules?.gameMode !== 'perfect_character') return;
     const perf = room.auction?.perfect;
-    if (!perf || perf.phase === 'SHOWDOWN' || Date.now() < (perf.roundStartedAt || 0) + 1150) return;
+    if (!perf || perf.phase === 'SHOWDOWN' || isRoundRolling(room, perf) || pLocal.placeInFlight) return;
 
+    pLocal.placeInFlight = true;
     pLocal.stealMode = false;
     pLocal.stealTargetKey = null;
     triggerTapFeedback();
 
     const expectedRound = perf.round;
-    const res = await mutateRoom(local.roomId, (latest) => {
-      const latestPerf = latest.auction?.perfect;
-      if (!latestPerf || latestPerf.round !== expectedRound || latestPerf.phase === 'SHOWDOWN') return { reason: 'stale_round' };
-      const myIdx = latest.teams.findIndex(t => t.captainUid === user.uid);
-      if (myIdx === -1) return { reason: 'not_player' };
-      const myTeam = latest.teams[myIdx];
-      if ((myTeam.placedRounds || []).includes(expectedRound)) return { reason: 'already_placed' };
-      if (myTeam.slots?.[statKey]) return { reason: 'slot_taken' };
+    try {
+      const res = await mutateRoom(local.roomId, (latest) => {
+        const latestPerf = latest.auction?.perfect;
+        if (!latestPerf || latestPerf.round !== expectedRound || latestPerf.phase === 'SHOWDOWN') return { reason: 'stale_round' };
+        const myIdx = latest.teams.findIndex(t => t.captainUid === user.uid);
+        if (myIdx === -1) return { reason: 'not_player' };
+        const myTeam = latest.teams[myIdx];
+        if ((myTeam.placedRounds || []).includes(expectedRound)) return { reason: 'already_placed' };
+        if (myTeam.slots?.[statKey]) return { reason: 'slot_taken' };
 
-      const card = latest.pool?.[myTeam.activeCardIndex];
-      if (!card) return { reason: 'missing_card' };
+        const card = latest.pool?.[myTeam.activeCardIndex];
+        if (!card) return { reason: 'missing_card' };
 
-      const updatedTeams = latest.teams.map((t, idx) =>
-        idx === myIdx
-          ? {
-              ...t,
-              revealActive: false,
-              revealRound: null,
-              revealCardIndex: null,
-              slots: { ...t.slots, [statKey]: { char: card, round: expectedRound, stolen: false } },
-              placedRounds: [...(t.placedRounds || []), expectedRound],
-            }
-          : t
-      );
-      return applyRoundProgression(latest, updatedTeams, expectedRound);
-    });
+        const updatedTeams = latest.teams.map((t, idx) =>
+          idx === myIdx
+            ? {
+                ...t,
+                revealActive: false,
+                revealRound: null,
+                revealCardIndex: null,
+                slots: { ...t.slots, [statKey]: { char: card, round: expectedRound, stolen: false } },
+                placedRounds: [...(t.placedRounds || []), expectedRound],
+              }
+            : t
+        );
+        return applyRoundProgression(latest, updatedTeams, expectedRound);
+      });
 
-    if (res.applied) {
-      playTone(640, 0.09, 'triangle', 0.11);
-      pLocal.seeBestHint = null;
+      if (res.applied) {
+        playTone(640, 0.09, 'triangle', 0.11);
+        pLocal.seeBestHint = null;
+        if (local.roomData) renderPerfectArena(local.roomData);
+      } else if (res.reason === 'not_player') {
+        showToast('Could not match your player slot — try rejoining the room.', 'error');
+      }
+    } catch (err) {
+      console.error('[VW] Place slot error:', err);
+      showToast('Failed to place character — please tap again.', 'error');
+    } finally {
+      pLocal.placeInFlight = false;
     }
   };
 
@@ -1192,7 +1335,7 @@ export function initPerfectCharacterModule(ctx) {
     triggerTapFeedback();
 
     if (type === 'steal') {
-      if (Date.now() < (perf.roundStartedAt || 0) + 1150 || (myTeam.placedRounds || []).includes(round)) return;
+      if (isRoundRolling(room, perf) || (myTeam.placedRounds || []).includes(round)) return;
       const oppHasAnySlot = PERFECT_STATS.some(st => Boolean(oppTeam?.slots?.[st.key]));
       const myHasOpenSlot = PERFECT_STATS.some(st => !myTeam?.slots?.[st.key]);
       if (!oppHasAnySlot) {
@@ -1238,7 +1381,7 @@ export function initPerfectCharacterModule(ctx) {
     }
 
     if (type === 'revealAll') {
-      if (Date.now() < (perf.roundStartedAt || 0) + 1150 || (myTeam.placedRounds || []).includes(round)) return;
+      if (isRoundRolling(room, perf) || (myTeam.placedRounds || []).includes(round)) return;
       const expectedRound = round;
       const res = await mutateRoom(local.roomId, (latest) => {
         const lp = latest.auction?.perfect;
@@ -1305,7 +1448,7 @@ export function initPerfectCharacterModule(ctx) {
     const user = getCurrentUser();
     if (!room || !user || !pLocal.stealMode || room.status !== 'AUCTION') return;
     const perf = room.auction?.perfect;
-    if (!perf || perf.phase === 'SHOWDOWN' || Date.now() < (perf.roundStartedAt || 0) + 1150) return;
+    if (!perf || perf.phase === 'SHOWDOWN' || isRoundRolling(room, perf)) return;
     const myIdx = room.teams.findIndex(t => t.captainUid === user.uid);
     if (myIdx === -1) return;
     const oppTeam = room.teams[myIdx === 0 ? 1 : 0];
@@ -1321,55 +1464,64 @@ export function initPerfectCharacterModule(ctx) {
     const targetMyKey = myStatKey || oppStatKey;
     const room = local.roomData;
     const user = getCurrentUser();
-    if (!room || !user || !pLocal.stealMode) return;
+    if (!room || !user || !pLocal.stealMode || pLocal.placeInFlight) return;
     const expectedRound = room.auction?.perfect?.round;
     if (!expectedRound) return;
 
+    pLocal.placeInFlight = true;
     pLocal.stealMode = false;
     pLocal.stealTargetKey = null;
     triggerTapFeedback();
 
-    const res = await mutateRoom(local.roomId, (latest) => {
-      const latestPerf = latest.auction?.perfect;
-      if (!latestPerf || latestPerf.round !== expectedRound || latestPerf.phase === 'SHOWDOWN') return { reason: 'stale' };
-      const myIdx = latest.teams.findIndex(t => t.captainUid === user.uid);
-      if (myIdx === -1) return { reason: 'not_player' };
-      const oppIdx = myIdx === 0 ? 1 : 0;
-      const myTeam = latest.teams[myIdx];
-      const oppTeam = latest.teams[oppIdx];
+    try {
+      const res = await mutateRoom(local.roomId, (latest) => {
+        const latestPerf = latest.auction?.perfect;
+        if (!latestPerf || latestPerf.round !== expectedRound || latestPerf.phase === 'SHOWDOWN') return { reason: 'stale' };
+        const myIdx = latest.teams.findIndex(t => t.captainUid === user.uid);
+        if (myIdx === -1) return { reason: 'not_player' };
+        const oppIdx = myIdx === 0 ? 1 : 0;
+        const myTeam = latest.teams[myIdx];
+        const oppTeam = latest.teams[oppIdx];
 
-      if ((myTeam.lifelines?.steal || 0) <= 0 || (myTeam.placedRounds || []).includes(expectedRound)) return { reason: 'unavailable' };
-      if (myTeam.slots?.[targetMyKey] || !oppTeam?.slots?.[oppStatKey]) return { reason: 'invalid_slot' };
+        if ((myTeam.lifelines?.steal || 0) <= 0 || (myTeam.placedRounds || []).includes(expectedRound)) return { reason: 'unavailable' };
+        if (myTeam.slots?.[targetMyKey] || !oppTeam?.slots?.[oppStatKey]) return { reason: 'invalid_slot' };
 
-      const stolenCard = oppTeam.slots[oppStatKey].char;
-      const myCurrentCard = latest.pool?.[myTeam.activeCardIndex];
-      if (!stolenCard || !myCurrentCard) return { reason: 'missing_card' };
+        const stolenCard = oppTeam.slots[oppStatKey].char;
+        const myCurrentCard = latest.pool?.[myTeam.activeCardIndex];
+        if (!stolenCard || !myCurrentCard) return { reason: 'missing_card' };
 
-      const updatedTeams = latest.teams.map((t, idx) => {
-        if (idx === myIdx) {
+        const updatedTeams = latest.teams.map((t, idx) => {
+          if (idx === myIdx) {
+            return {
+              ...t,
+              revealActive: false,
+              revealRound: null,
+              revealCardIndex: null,
+              slots: { ...t.slots, [targetMyKey]: { char: stolenCard, round: expectedRound, stolen: true } },
+              placedRounds: [...(t.placedRounds || []), expectedRound],
+              lifelines: { ...t.lifelines, steal: 0 },
+            };
+          }
           return {
             ...t,
-            revealActive: false,
-            revealRound: null,
-            revealCardIndex: null,
-            slots: { ...t.slots, [targetMyKey]: { char: stolenCard, round: expectedRound, stolen: true } },
-            placedRounds: [...(t.placedRounds || []), expectedRound],
-            lifelines: { ...t.lifelines, steal: 0 },
+            slots: { ...t.slots, [oppStatKey]: { char: myCurrentCard, round: oppTeam.slots[oppStatKey].round, stolen: false } },
           };
-        }
-        return {
-          ...t,
-          slots: { ...t.slots, [oppStatKey]: { char: myCurrentCard, round: oppTeam.slots[oppStatKey].round, stolen: false } },
-        };
+        });
+
+        return applyRoundProgression(latest, updatedTeams, expectedRound);
       });
 
-      return applyRoundProgression(latest, updatedTeams, expectedRound);
-    });
-
-    if (res.applied) {
-      playTone(820, 0.18, 'triangle', 0.13);
-      pLocal.seeBestHint = null;
-      showToast(`Stole opponent's character into your ${targetMyKey.toUpperCase()} slot!`, 'success');
+      if (res.applied) {
+        playTone(820, 0.18, 'triangle', 0.13);
+        pLocal.seeBestHint = null;
+        showToast(`Stole opponent's character into your ${targetMyKey.toUpperCase()} slot!`, 'success');
+        if (local.roomData) renderPerfectArena(local.roomData);
+      }
+    } catch (err) {
+      console.error('[VW] Execute steal error:', err);
+      showToast('Failed to complete steal — please try again.', 'error');
+    } finally {
+      pLocal.placeInFlight = false;
     }
   };
 
@@ -1424,26 +1576,39 @@ export function initPerfectCharacterModule(ctx) {
     }, delay);
   }
 
-  async function autoResolvePerfectRoundTimeout(room) {
+  async function autoResolvePerfectRoundTimeout(room, resolveAll = false) {
     const perf = room.auction?.perfect;
     if (!perf || perf.phase === 'SHOWDOWN') return;
     const round = perf.round;
-    await mutateRoom(local.roomId, (latest) => {
-      const lp = latest.auction?.perfect;
-      if (!lp || lp.round !== round || lp.phase === 'SHOWDOWN' || Date.now() < lp.roundEndsAt) return { reason: 'not_expired' };
-      const updatedTeams = latest.teams.map(t => {
-        if ((t.placedRounds || []).includes(round)) return t;
-        const openKey = PERFECT_STATS.map(s => s.key).find(k => !t.slots?.[k]);
-        const card = latest.pool?.[t.activeCardIndex];
-        if (!openKey || !card) return { ...t, placedRounds: [...(t.placedRounds || []), round] };
-        return {
-          ...t,
-          slots: { ...t.slots, [openKey]: { char: card, round, stolen: false } },
-          placedRounds: [...(t.placedRounds || []), round],
-        };
+    const uid = getCurrentUser()?.uid;
+    try {
+      await mutateRoom(local.roomId, (latest) => {
+        const lp = latest.auction?.perfect;
+        if (!lp || lp.round !== round || lp.phase === 'SHOWDOWN') return { reason: 'not_expired' };
+        let changed = false;
+        const updatedTeams = latest.teams.map(t => {
+          if ((t.placedRounds || []).includes(round)) return t;
+          const isMyTeam = Boolean(uid && t.captainUid === uid);
+          if (!resolveAll && !isMyTeam && !t.isAI) return t;
+          changed = true;
+          const openKey = PERFECT_STATS.map(s => s.key).find(k => !t.slots?.[k]);
+          const card = latest.pool?.[t.activeCardIndex];
+          if (!openKey || !card) return { ...t, placedRounds: [...(t.placedRounds || []), round] };
+          return {
+            ...t,
+            revealActive: false,
+            revealRound: null,
+            revealCardIndex: null,
+            slots: { ...t.slots, [openKey]: { char: card, round, stolen: false } },
+            placedRounds: [...(t.placedRounds || []), round],
+          };
+        });
+        if (!changed) return { reason: 'nothing_to_resolve' };
+        return applyRoundProgression(latest, updatedTeams, round);
       });
-      return applyRoundProgression(latest, updatedTeams, round);
-    });
+    } catch (err) {
+      console.error('[VW] Auto-resolve timeout error:', err);
+    }
   }
 
   function renderPerfectRadarChart(p1Slots, p2Slots) {
