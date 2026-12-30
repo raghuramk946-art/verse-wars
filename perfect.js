@@ -1320,9 +1320,9 @@ export function initPerfectCharacterModule(ctx) {
       cancelAnimationFrame(pLocal.timerRAF);
       pLocal.timerRAF = null;
     }
-    const timerEl = document.getElementById('perfectTimerText');
+    const timerBarEl = document.getElementById('perfectTimerBar');
     const statusBannerEl = document.getElementById('perfectStatusBanner');
-    let lastTimerLabel = '';
+    let lastBarWidth = '';
     let lastDanger = null;
     const tick = () => {
       pLocal.timerRAF = null;
@@ -1334,17 +1334,18 @@ export function initPerfectCharacterModule(ctx) {
       const now = Date.now();
       const isRolling = isRoundRolling(latest, perf);
       const remMs = Math.max(0, pLocal.localRoundEndMs - now);
-      const nextLabel = isRolling ? 'ROLL' : `${(remMs / 1000).toFixed(1)}s`;
+      const totalRoundMs = Math.max(1000, (pLocal.localRoundEndMs - pLocal.localRollEndMs) || ((Number(latest.rules?.roundTimerSeconds) || 20) * 1000));
+      const widthPct = isRolling ? '100.0%' : `${Math.min(100, (remMs / totalRoundMs) * 100).toFixed(1)}%`;
       const isDanger = !isRolling && remMs <= 4000;
-      if (timerEl) {
-        if (nextLabel !== lastTimerLabel) {
-          lastTimerLabel = nextLabel;
-          timerEl.textContent = nextLabel;
+      if (timerBarEl) {
+        if (widthPct !== lastBarWidth) {
+          lastBarWidth = widthPct;
+          timerBarEl.style.width = widthPct;
         }
         if (isDanger !== lastDanger) {
           lastDanger = isDanger;
-          timerEl.classList.toggle('text-rose-400', isDanger);
-          timerEl.classList.toggle('text-cyan-300', !isDanger);
+          timerBarEl.classList.toggle('bg-rose-500', isDanger);
+          timerBarEl.classList.toggle('bg-cyan-400', !isDanger);
         }
       }
 

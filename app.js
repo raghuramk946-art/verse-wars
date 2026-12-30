@@ -1,4 +1,4 @@
-import { initPerfectCharacterModule } from './perfect.js?v=20261221b';
+import { initPerfectCharacterModule } from './perfect.js?v=20261230';
 
 // -------------------------------------------------------------------------
 // 1. MULTIPLAYER STORAGE LAYER (Firebase Firestore + Local/Broadcast Fallback)
@@ -3071,23 +3071,6 @@ function renderAuction(room) {
       : `${vwIcon('pause', 'w-3.5 h-3.5')}<span>Pause Auction</span>`;
   }
 
-  // Pool Queue Progress Strip
-  const strip = document.getElementById('poolQueueStrip');
-  strip.innerHTML = room.pool.map(item => {
-    let cls = 'bg-[#0B0D12] border-white/[0.07] text-zinc-500';
-    let label = `#${item.serial}`;
-    if (item.status === 'ACTIVE') {
-      cls = 'bg-cyan-400/15 border-cyan-400/70 text-cyan-200 font-bold';
-      label = `#${item.serial} LIVE`;
-    } else if (item.status === 'SOLD') {
-      cls = 'bg-emerald-400/10 border-emerald-400/30 text-emerald-300';
-      label = `#${item.serial} ✓`;
-    } else if (item.status === 'UNSOLD') {
-      cls = 'bg-[#14171F] border-white/[0.06] text-zinc-600 line-through';
-    }
-    return `<span class="shrink-0 px-2.5 py-1 rounded-md border font-mono text-[11px] ${cls}">${label}</span>`;
-  }).join('');
-
   // Phase: Between-Lot Result Banner vs Active Bidding Card
   const resultBanner = document.getElementById('lotResultBanner');
   const activeCard = document.getElementById('activeLotCard');
@@ -3396,7 +3379,6 @@ function syncAuctionChatNotifications(room) {
 
 function updateAuctionTabLayout(room) {
   const tab = local.auctionTab || 'arena';
-  const stripWrap = document.getElementById('auctionPoolStripWrap');
   const mainGrid = document.getElementById('auctionMainGrid');
   const arenaCol = document.getElementById('auctionArenaCol');
   const squadsCol = document.getElementById('auctionSquadsCol');
@@ -3404,7 +3386,6 @@ function updateAuctionTabLayout(room) {
   const logsPanel = document.getElementById('auctionLogsPanel');
   const chatPanel = document.getElementById('auctionChatPanel');
 
-  if (stripWrap) stripWrap.classList.toggle('hidden', tab !== 'arena');
   if (mainGrid) mainGrid.classList.toggle('hidden', tab !== 'arena' && tab !== 'squads');
   if (logsPanel) logsPanel.classList.toggle('hidden', tab !== 'logs');
   if (chatPanel) chatPanel.classList.toggle('hidden', tab !== 'chat');
@@ -3806,10 +3787,8 @@ function ensureAuctionWatchdog() {
 
 function startTimerLoop() {
   stopTimerLoop();
-  const timerText = document.getElementById('auctionTimerText');
   const timerBar = document.getElementById('auctionTimerBar');
   let lastNextLabel = '';
-  let lastTimerLabel = '';
   let lastDangerState = null;
   let lastBarWidth = '';
   const tick = () => {
@@ -3848,18 +3827,9 @@ function startTimerLoop() {
       ? auction.pausedRemainingMs
       : Math.max(0, targetTimerEnd - Date.now());
 
-    const timerLabel = `${(remaining / 1000).toFixed(1)}s`;
     const isDanger = remaining <= 3000;
-    if (timerText && timerLabel !== lastTimerLabel) {
-      lastTimerLabel = timerLabel;
-      timerText.textContent = timerLabel;
-    }
     if (isDanger !== lastDangerState) {
       lastDangerState = isDanger;
-      if (timerText) {
-        timerText.classList.toggle('text-rose-400', isDanger);
-        timerText.classList.toggle('text-cyan-300', !isDanger);
-      }
       if (timerBar) {
         timerBar.classList.toggle('bg-rose-500', isDanger);
         timerBar.classList.toggle('bg-cyan-400', !isDanger);

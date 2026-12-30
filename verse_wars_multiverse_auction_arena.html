@@ -9,7 +9,7 @@
   <link rel="dns-prefetch" href="https://graphql.anilist.co" />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="modulepreload" href="./app.js" />
-  <link rel="modulepreload" href="./perfect.js?v=20261221b" />
+  <link rel="modulepreload" href="./perfect.js?v=20261230" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Bebas Neue (Display), Inter (UI), JetBrains Mono (Numbers/Timers) -->
@@ -711,11 +711,6 @@
       <!-- Live Arena Presence Alerts (Shown only if a participant goes offline or leaves) -->
       <div id="arenaPresenceAlerts" class="hidden flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs"></div>
 
-      <!-- Pool Queue Progress Strip -->
-      <div id="auctionPoolStripWrap" class="vw-surface rounded-xl px-3 py-2.5">
-        <div id="poolQueueStrip" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
-      </div>
-
       <!-- Main 12-Column Auction Grid (ARENA & SQUADS Views) -->
       <div id="auctionMainGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Active Character Lot Card & Bidding Console (ARENA View) -->
@@ -740,7 +735,7 @@
           <div id="activeLotCard" class="vw-surface-elevated rounded-xl p-5 sm:p-6 space-y-5 relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400/75 via-white/15 to-transparent"></div>
 
-            <!-- Top Row: Character Portrait + Identity + Synced Countdown Timer -->
+            <!-- Top Row: Character Portrait + Identity -->
             <div class="flex items-start justify-between gap-4">
               <div class="flex items-center gap-4 min-w-0">
                 <!-- Solo Character Portrait Frame -->
@@ -765,19 +760,11 @@
                   </p>
                 </div>
               </div>
-
-              <!-- Synced Countdown Timer -->
-              <div class="shrink-0 text-center vw-surface-inset px-4 py-2.5 rounded-xl min-w-[100px]">
-                <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-zinc-400 font-bold">Time Left</p>
-                <p id="auctionTimerText" class="font-mono text-3xl sm:text-4xl font-extrabold text-cyan-300 leading-none mt-1">
-                  10.0s
-                </p>
-              </div>
             </div>
 
             <!-- Timer Progress Rail -->
             <div class="w-full h-1.5 rounded-full bg-[#0A0C10] border border-white/[0.05] overflow-hidden">
-              <div id="auctionTimerBar" class="h-full bg-cyan-400 transition-all duration-100" style="width: 100%"></div>
+              <div id="auctionTimerBar" class="h-full bg-cyan-400 transition-colors duration-150" style="width: 100%"></div>
             </div>
 
             <!-- 5 Power Stats Grid -->
@@ -806,17 +793,17 @@
                 <span id="myMaxBidHint" class="font-mono font-semibold text-cyan-400">Max Bid: ₹20.0</span>
               </div>
 
-              <div class="grid grid-cols-3 gap-2.5">
+              <div class="grid grid-cols-3 gap-2">
                 <button id="bidStep1Btn" onclick="placeHumanBid(1)"
-                  class="vw-btn vw-btn-emerald py-3.5 px-3 rounded-xl font-display text-xl sm:text-2xl tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
+                  class="vw-btn vw-btn-compact vw-btn-emerald px-3 rounded-lg font-display text-base sm:text-lg tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
                   Bid ₹0.5
                 </button>
                 <button id="bidStep2Btn" onclick="placeHumanBid(2)"
-                  class="vw-btn vw-btn-primary py-3.5 px-3 rounded-xl font-display text-xl sm:text-2xl tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
+                  class="vw-btn vw-btn-compact vw-btn-primary px-3 rounded-lg font-display text-base sm:text-lg tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
                   +₹1.0
                 </button>
                 <button id="passLotBtn" onclick="passCurrentLot()"
-                  class="vw-btn vw-btn-secondary py-3.5 px-3 rounded-xl font-display text-xl sm:text-2xl tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
+                  class="vw-btn vw-btn-compact vw-btn-secondary px-3 rounded-lg font-display text-base sm:text-lg tracking-wider uppercase disabled:opacity-40 disabled:cursor-not-allowed">
                   Pass
                 </button>
               </div>
@@ -1109,7 +1096,7 @@
     <!-- SCREEN 7: PERFECT CHARACTER — 1V1 DUEL ARENA (5 ROUNDS)               -->
     <!-- ===================================================================== -->
     <section id="perfectArenaScreen" class="hidden space-y-4 pb-8 animate-pop-in">
-      <!-- Top Header: Mode, Title, Central 20s Timer -->
+      <!-- Top Header: Mode, Title, Pool -->
       <div class="vw-surface-elevated rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <span id="perfectModeBadge" class="px-2.5 py-1 rounded-md font-mono text-[10px] font-bold uppercase tracking-[0.14em] bg-amber-400/15 text-amber-300 border border-amber-400/35">
@@ -1121,12 +1108,7 @@
           </div>
         </div>
 
-        <div class="text-center vw-surface-inset px-5 py-1.5 rounded-xl border border-cyan-400/25 min-w-[110px]">
-          <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-zinc-400 font-bold">Round Timer</p>
-          <p id="perfectTimerText" class="font-mono text-2xl sm:text-3xl font-extrabold text-cyan-300 leading-none mt-0.5">20.0s</p>
-        </div>
-
-        <span id="perfectPoolTag" class="font-mono text-[11px] font-semibold text-zinc-400 hidden sm:inline-block">All Anime</span>
+        <span id="perfectPoolTag" class="font-mono text-[11px] font-semibold text-zinc-400">All Anime</span>
       </div>
 
       <!-- Status Banner -->
@@ -1148,6 +1130,10 @@
         <!-- Center Column: Two Rolled Cards + Tactical Lifeline Bar -->
         <div class="lg:col-span-6 space-y-3">
           <div class="vw-surface-elevated rounded-xl p-4 sm:p-5 space-y-3">
+            <!-- Round Timer Progress Rail -->
+            <div class="w-full h-1.5 rounded-full bg-[#0A0C10] border border-white/[0.05] overflow-hidden">
+              <div id="perfectTimerBar" class="h-full bg-cyan-400 transition-colors duration-150" style="width: 100%"></div>
+            </div>
             <div id="perfectCenterDuel" class="grid grid-cols-1 sm:grid-cols-11 gap-3 items-center"></div>
           </div>
 
