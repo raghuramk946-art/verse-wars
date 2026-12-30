@@ -3155,8 +3155,9 @@ function renderAuction(room) {
       const leaderPresence = leaderTeam ? getParticipantPresenceStatus(room, leaderTeam.captainUid, leaderTeam) : 'online';
       const leaderStatusSuffix = leaderPresence === 'offline' ? ' • OFFLINE' : (leaderPresence === 'left' ? ' • LEFT ROOM' : '');
       document.getElementById('currentBidAmount').textContent = hasBid ? formatRupees(auction.currentBidHalf) : 'OPENING';
+      const leaderDisplayName = leaderTeam ? (leaderTeam.captainName || leaderTeam.name) : '';
       document.getElementById('currentLeaderText').textContent = leaderTeam
-        ? `${leaderTeam.name} (${leaderTeam.captainName}${leaderStatusSuffix})`
+        ? `${leaderDisplayName}${leaderStatusSuffix}`
         : (isHiddenBlind
           ? `Starts at ${formatRupees(rules.bidStepHalf)} • Revealed when sold!`
           : `Starts at ${formatRupees(rules.bidStepHalf)}`);
@@ -4082,7 +4083,7 @@ window.placeHumanBid = async (steps = 1) => {
   const bidAmtEl = document.getElementById('currentBidAmount');
   const leaderTextEl = document.getElementById('currentLeaderText');
   if (bidAmtEl) bidAmtEl.textContent = formatRupees(desiredBidHalf);
-  if (leaderTextEl) leaderTextEl.textContent = `${myTeamSnap.name} (${myTeamSnap.captainName})`;
+  if (leaderTextEl) leaderTextEl.textContent = myTeamSnap.captainName || myTeamSnap.name;
 
   try {
     const res = await mutateRoom(local.roomId, (room) => {
